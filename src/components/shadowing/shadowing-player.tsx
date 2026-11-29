@@ -11,19 +11,29 @@ import {
   Volume2Icon,
   LoaderIcon,
 } from "lucide-react";
-import { speak, stop as stopTTS, ensureVoicesReady } from "@/lib/audio/tts";
+import { speak, stop as stopTTS, ensureVoicesReady, isSupported } from "@/lib/audio/tts";
 import {
   startRecording,
   stopRecording,
   resetRecorder,
 } from "@/lib/audio/recorder";
-import type { LanguageCode } from "@/lib/languages";
+import { codeToLabel, type LanguageCode } from "@/lib/languages";
 
 interface ShadowingPlayerProps {
   sentence: string;
   reading?: string;
   meaning: string;
   language: LanguageCode;
+}
+
+function speechErrorMessage(error: unknown, language: LanguageCode) {
+  const reason = typeof error === "object" && error !== null && "error" in error
+    ? error.error : null;
+  if (reason === "canceled" || reason === "interrupted") return null;
+  if (reason === "language-unavailable" || reason === "voice-unavailable") {
+    return `A ${codeToLabel(language)} voice is unavailable. Check the speech voices installed on this device.`;
+  }
+  return "Could not play the original audio. Please try again.";
 }
 
 export function ShadowingPlayer({
@@ -36,7 +46,8 @@ export function ShadowingPlayer({
     "listen" | "requesting" | "recording" | "finishing" | "compare" | "idle"
   >("idle");
   const [recordingUrl, setRecordingUrl] = useState<string | null>(null);
-  const [voicesReady, setVoicesReady] = useState(false);
+  const [voiceState, setVoiceState] = useState<"loading" | "ready" | "unsupported">("loading");
+  const [speechError, setSpeechError] = useState<string | null>(null);
   const activity = useRef(0);
   const playback = useRef<HTMLAudioElement | null>(null);
   const [recordingError, setRecordingError] = useState<string | null>(null);
@@ -49,8 +60,9 @@ export function ShadowingPlayer({
   // Pre-load voices on mount so "Listen" works on first click
   useEffect(() => {
     let mounted = true;
+    const supported = isSupported();
     ensureVoicesReady().then(() => {
-      if (mounted) setVoicesReady(true);
+      if (mounted) setVoiceState(supported ? "ready" : "unsupported");
     });
     return () => {
       mounted = false;
@@ -65,6 +77,7 @@ export function ShadowingPlayer({
   const handleListen = useCallback(async () => {
     const request = ++activity.current;
     playback.current?.pause();
+    setSpeechError(null);
     setPhase("listen");
 
     // Ensure voices are loaded (usually instant after first load)
@@ -73,8 +86,8 @@ export function ShadowingPlayer({
 
     try {
       await speak(sentence, { lang: language, rate: 0.8 });
-    } catch {
-      // Utterance was cancelled or errored — ignore
+    } catch (error) {
+      if (request === activity.current) setSpeechError(speechErrorMessage(error, language));
     }
 
     // Preserve the current comparison when replaying the original.
@@ -112,16 +125,20 @@ export function ShadowingPlayer({
   }, []);
 
   const handlePlayOriginal = useCallback(async () => {
+    const request = ++activity.current;
+    setSpeechError(null);
     playback.current?.pause();
+    playback.current = null;
     try {
       await speak(sentence, { lang: language, rate: 0.8 });
-    } catch {
-      // cancelled — ignore
+    } catch (error) {
+      if (request === activity.current) setSpeechError(speechErrorMessage(error, language));
     }
   }, [sentence, language]);
 
   const handlePlayRecording = useCallback(() => {
     if (recordingUrl) {
+      activity.current++;
       stopTTS();
       playback.current?.pause();
       const audio = new Audio(recordingUrl);
@@ -137,6 +154,7 @@ export function ShadowingPlayer({
     playback.current?.pause();
     playback.current = null;
     setRecordingError(null);
+    setSpeechError(null);
     stopTTS();
     resetRecorder();
     setRecordingUrl(null);
@@ -160,22 +178,29 @@ export function ShadowingPlayer({
           <div className="flex gap-2">
             <Button
               onClick={handleListen}
-              disabled={busyRecording || phase === "listen" || !voicesReady}
+              disabled={busyRecording || phase === "listen" || voiceState !== "ready"}
               variant={phase === "listen" ? "default" : "outline"}
               size="lg"
             >
-              {!voicesReady ? (
+              {voiceState === "loading" ? (
                 <LoaderIcon className="mr-2 h-5 w-5 animate-spin" />
               ) : (
                 <Volume2Icon className="mr-2 h-5 w-5" />
               )}
-              {!voicesReady
+              {voiceState === "loading"
                 ? "Loading..."
                 : phase === "listen"
                   ? "Playing..."
                   : "1. Listen"}
             </Button>
           </div>
+
+          {voiceState === "unsupported" && (
+            <p className="text-muted-foreground text-sm">
+              This browser cannot play the original audio. You can still record yourself.
+            </p>
+          )}
+          {speechError && <p role="alert">{speechError}</p>}
 
           {/* Step 2: Record */}
           <div className="flex gap-2">
@@ -214,7 +239,7 @@ export function ShadowingPlayer({
                 3. Compare
               </p>
               <div className="flex justify-center gap-3">
-                <Button onClick={handlePlayOriginal} variant="outline">
+                <Button onClick={handlePlayOriginal} disabled={voiceState !== "ready"} variant="outline">
                   <PlayIcon className="mr-2 h-4 w-4" />
                   Original
                 </Button>
