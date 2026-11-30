@@ -10,7 +10,8 @@ vi.mock("@/lib/ai", () => ({
   getModel: vi.fn(() => ({ modelId: "test-model", provider: "ollama" })),
 }));
 
-import { POST, createPost } from "./route";
+import { createPost } from "./post-handler";
+import { POST } from "./route";
 import { generateText } from "ai";
 
 const mockGenerateText = vi.mocked(generateText);
