@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
-import { cleanup, render, screen, fireEvent } from "@testing-library/react";
+import { act, cleanup, render, screen, fireEvent } from "@testing-library/react";
 import PitchPage from "./page";
 import { getPitchEntries } from "@/lib/languages/pitch-accent";
 
@@ -109,6 +109,43 @@ describe("Pitch Page", () => {
     // The spoken text should be a hiragana reading, not kanji
     // Hiragana range: \u3040-\u309F, plus small kana combinations
     expect(utterance.text).toMatch(/^[\u3040-\u309F]+$/);
+  });
+
+  it("does not cancel delayed Japanese speech just because synthesis is still idle", async () => {
+    render(<PitchPage />);
+    const [button] = screen.getAllByRole("button", { name: "Play audio" });
+    fireEvent.click(button);
+    await act(async () => { await vi.advanceTimersByTimeAsync(150); });
+    expect(button).toHaveAccessibleName("Stop audio");
+    const utterance = mockSynthesis.speak.mock.calls[0][0] as MockSpeechSynthesisUtterance;
+    await act(async () => { utterance.onend?.(); });
+    expect(button).toHaveAccessibleName("Play audio");
+  });
+
+  it("ignores canceled speech events when a second word is playing", async () => {
+    render(<PitchPage />);
+    const [first, second] = screen.getAllByRole("button", { name: "Play audio" });
+    fireEvent.click(first);
+    await act(async () => { await vi.advanceTimersByTimeAsync(50); });
+    const firstUtterance = mockSynthesis.speak.mock.calls[0][0] as MockSpeechSynthesisUtterance;
+    fireEvent.click(second);
+    await act(async () => { firstUtterance.onerror?.(); });
+    expect(first).toHaveAccessibleName("Play audio");
+    expect(second).toHaveAccessibleName("Stop audio");
+    await act(async () => { await vi.advanceTimersByTimeAsync(50); });
+    const secondUtterance = mockSynthesis.speak.mock.calls[1][0] as MockSpeechSynthesisUtterance;
+    await act(async () => { secondUtterance.onerror?.(); });
+    expect(second).toHaveAccessibleName("Play audio");
+  });
+
+  it("cancels a queued word on unmount before it reaches speech synthesis", async () => {
+    const { unmount } = render(<PitchPage />);
+    const [button] = screen.getAllByRole("button", { name: "Play audio" });
+    fireEvent.click(button);
+    unmount();
+    await act(async () => { await vi.runAllTimersAsync(); });
+    expect(mockSynthesis.speak).not.toHaveBeenCalled();
+    expect(vi.getTimerCount()).toBe(0);
   });
 
   it.each(["あたま", "おとこ"])("shows the fall after %s and groups it under Odaka", (reading) => {

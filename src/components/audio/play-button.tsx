@@ -1,10 +1,14 @@
 "use client";
 
-import { useState, useCallback, useEffect } from "react";
+import { useState, useCallback, useEffect, useRef } from "react";
 import { Volume2Icon, VolumeXIcon } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { speak, stop, isSupported } from "@/lib/audio";
 import type { LanguageCode } from "@/lib/languages";
+
+// Browser speech is shared by the examples. Only the current owner can stop it.
+type Playback = { release: (updateUi?: boolean) => void };
+let activePlayback: Playback | undefined;
 
 interface PlayButtonProps {
   text: string;
@@ -26,49 +30,53 @@ export function PlayButton({
   const [isPlaying, setIsPlaying] = useState(false);
   const supported = isSupported();
 
-  // Stop playback when component unmounts
-  useEffect(() => {
-    return () => {
-      if (isPlaying) {
-        stop();
-      }
-    };
-  }, [isPlaying]);
+  const playbackRef = useRef<Playback | undefined>(undefined);
 
-  const handleClick = useCallback(() => {
-    if (isPlaying) {
+  useEffect(() => () => {
+    const playback = playbackRef.current;
+    if (playback && activePlayback === playback) {
+      playback.release(false);
       stop();
-      setIsPlaying(false);
+    }
+  }, []);
+
+  const handleClick = useCallback(async () => {
+    if (activePlayback && activePlayback === playbackRef.current) {
+      activePlayback.release();
+      stop();
       return;
     }
 
+    activePlayback?.release();
     setIsPlaying(true);
 
-    // Listen for speech end to reset state
-    const synth = window.speechSynthesis;
-    const checkEnded = () => {
-      if (!synth.speaking) {
-        setIsPlaying(false);
-      }
+    const playback: Playback = {
+      release(updateUi = true) {
+        clearTimeout(timeout);
+        if (activePlayback === playback) activePlayback = undefined;
+        if (playbackRef.current === playback) {
+          playbackRef.current = undefined;
+          if (updateUi) setIsPlaying(false);
+        }
+      },
     };
-
-    speak(text, { lang, rate });
-
-    // Poll for speech end since SpeechSynthesisUtterance events
-    // aren't reliably accessible through our speak() abstraction
-    const interval = setInterval(() => {
-      if (!synth.speaking) {
-        setIsPlaying(false);
-        clearInterval(interval);
-      }
-    }, 100);
-
-    // Safety timeout: clear after 30s max
-    setTimeout(() => {
-      clearInterval(interval);
-      setIsPlaying(false);
+    // Recover if the browser drops both completion and error events.
+    const timeout = setTimeout(() => {
+      if (activePlayback !== playback) return;
+      playback.release();
+      stop();
     }, 30000);
-  }, [isPlaying, text, lang, rate]);
+    playbackRef.current = playback;
+    activePlayback = playback;
+
+    try {
+      await speak(text, { lang, rate });
+    } catch {
+      // Speech can be canceled by the browser or fail to start.
+    } finally {
+      playback.release();
+    }
+  }, [text, lang, rate]);
 
   if (!supported) {
     return null;
