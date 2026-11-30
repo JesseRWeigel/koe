@@ -24,11 +24,11 @@ vi.mock("@/lib/ai", () => ({
 
 import { generateText, streamText } from "ai";
 import { getModel } from "@/lib/ai";
-import { createPost as createChatPost } from "./chat/route";
-import { createPost as createGrammarPost } from "./grammar/route";
-import { createPost as createContentPost } from "./content/route";
-import { createPost as createWritingPost } from "./writing/route";
-import { createPost as createGradePost } from "./grade/route";
+import { createPost as createChatPost } from "./chat/post-handler";
+import { createPost as createGrammarPost } from "./grammar/post-handler";
+import { createPost as createContentPost } from "./content/post-handler";
+import { createPost as createWritingPost } from "./writing/post-handler";
+import { createPost as createGradePost } from "./grade/post-handler";
 
 const hostedConfig = {
   mode: "hosted" as const,
