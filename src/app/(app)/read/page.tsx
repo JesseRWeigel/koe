@@ -13,7 +13,11 @@ import type { LanguageCode } from "@/lib/languages";
 
 export default function ReadPage() {
   const { language, setLanguage: setContextLanguage } = useLanguage();
-  const [level, setLevel] = React.useState<LanguageLevel>("N5");
+  // The context can change after hydration or outside the reader's selector.
+  const [levelsByLanguage, setLevelsByLanguage] = React.useState<
+    Partial<Record<LanguageCode, LanguageLevel>>
+  >({});
+  const level = levelsByLanguage[language] ?? (language === "ja" ? "N5" : "A1");
   const [passage, setPassage] = React.useState<{ content: string; language: LanguageCode } | null>(null);
   const [loading, setLoading] = React.useState(false);
   const [error, setError] = React.useState<string | null>(null);
@@ -67,12 +71,10 @@ export default function ReadPage() {
 
   function handleLanguageChange(lang: string) {
     setContextLanguage(lang as LanguageCode);
-    // Reset level to appropriate default when switching language
-    if (lang === "ja") {
-      setLevel("N5");
-    } else {
-      setLevel("A1");
-    }
+  }
+
+  function handleLevelChange(nextLevel: LanguageLevel) {
+    setLevelsByLanguage(previous => ({ ...previous, [language]: nextLevel }));
   }
 
   function handleStartOver() {
@@ -95,7 +97,7 @@ export default function ReadPage() {
           level={level}
           loading={loading}
           onLanguageChange={handleLanguageChange}
-          onLevelChange={setLevel}
+          onLevelChange={handleLevelChange}
           onNewPassage={handleNewPassage}
         />
       )}
@@ -109,7 +111,7 @@ export default function ReadPage() {
                 level={level}
                 loading={loading}
                 onLanguageChange={handleLanguageChange}
-                onLevelChange={setLevel}
+                onLevelChange={handleLevelChange}
                 onNewPassage={handleNewPassage}
               />
             </div>
