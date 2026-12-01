@@ -87,20 +87,24 @@ export function WritingEditor({ onCorrection }: WritingEditorProps) {
         }),
       });
 
-      if (!response.ok) {
+      if (!response.ok || !response.body) {
         throw new Error("Failed to get writing correction");
       }
 
-      const reader = response.body!.getReader();
-      const decoder = new TextDecoder();
+      const reader = response.body
+        .pipeThrough(new TextDecoderStream("utf-8", { fatal: true }))
+        .getReader();
       let fullText = "";
 
       while (true) {
         const { done, value } = await reader.read();
         if (done) break;
-        const chunk = decoder.decode(value, { stream: true });
-        fullText += chunk;
+        fullText += value;
         setCorrection(fullText);
+      }
+
+      if (!fullText.trim()) {
+        throw new Error("No writing correction was returned");
       }
 
       onCorrection({
@@ -112,7 +116,8 @@ export function WritingEditor({ onCorrection }: WritingEditorProps) {
         createdAt: new Date(),
       });
     } catch {
-      setError("Failed to get correction. Please try again.");
+      setCorrection(null);
+      setError("Could not get complete feedback. Please try again.");
     } finally {
       setLoading(false);
     }
@@ -216,7 +221,7 @@ export function WritingEditor({ onCorrection }: WritingEditorProps) {
 
       {/* Error display */}
       {error && (
-        <div className="rounded-lg border border-destructive/50 bg-destructive/10 p-4 text-sm text-destructive">
+        <div role="alert" className="rounded-lg border border-destructive/50 bg-destructive/10 p-4 text-sm text-destructive">
           {error}
         </div>
       )}
