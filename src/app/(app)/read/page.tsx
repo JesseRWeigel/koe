@@ -11,6 +11,8 @@ import type { LanguageLevel } from "@/lib/ai/system-prompts";
 import { useLanguage } from "@/lib/context/language-context";
 import type { LanguageCode } from "@/lib/languages";
 
+const emptyPassageMessage = "No passage was generated. Please try again.";
+
 export default function ReadPage() {
   const { language, setLanguage: setContextLanguage } = useLanguage();
   // The context can change after hydration or outside the reader's selector.
@@ -28,7 +30,7 @@ export default function ReadPage() {
       setLoading(true);
       setError(null);
       setCurrentTopic(topic);
-      setPassage({ content: "", language });
+      setPassage(null);
 
       try {
         const res = await fetch("/api/content", {
@@ -41,14 +43,28 @@ export default function ReadPage() {
           throw new Error("Failed to generate passage");
         }
 
-        const reader = res.body!.getReader();
+        if (!res.body) {
+          throw new Error(emptyPassageMessage);
+        }
+        const reader = res.body.getReader();
         const decoder = new TextDecoder();
+        let content = "";
+        let hasText = false;
 
-        while (true) {
-          const { done, value } = await reader.read();
-          if (done) break;
-          const chunk = decoder.decode(value, { stream: true });
-          setPassage(prev => prev && { ...prev, content: prev.content + chunk });
+        try {
+          while (true) {
+            const { done, value } = await reader.read();
+            if (done) break;
+            const chunk = decoder.decode(value, { stream: true });
+            content += chunk;
+            hasText ||= chunk.trim().length > 0;
+            if (hasText && chunk) setPassage({ content, language });
+          }
+          const tail = decoder.decode();
+          if (!hasText && !tail.trim()) throw new Error(emptyPassageMessage);
+          if (tail) setPassage({ content: content + tail, language });
+        } finally {
+          reader.releaseLock();
         }
       } catch (err) {
         setError(
@@ -134,7 +150,7 @@ export default function ReadPage() {
 
         {error && (
           <div className="mx-auto max-w-2xl px-4 py-8 text-center">
-            <p className="text-destructive mb-4">{error}</p>
+            <p role="alert" className="text-destructive mb-4">{error}</p>
             <button
               className="text-sm text-primary underline underline-offset-4"
               onClick={handleStartOver}

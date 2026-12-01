@@ -68,3 +68,29 @@ it("remembers the selected JLPT level after switching away and back", async () =
     body: JSON.stringify({ language: "ja", level: "N3", topic: "Travel" }),
   }));
 });
+
+it.each([
+  ["without a response body", () => new Response(null)],
+  ["with an empty response stream", () => new Response("")],
+  ["with a whitespace-only response stream", () => new Response(" \n\t ")],
+])("offers a retry after Japanese generation returns %s", async (_, initialResponse) => {
+  localStorage.setItem("koe-language", "ja");
+  const fetchMock = vi.fn()
+    .mockImplementationOnce(async () => initialResponse())
+    .mockImplementationOnce(async () => new Response("近所の公園\n小さな公園です。"));
+  vi.stubGlobal("fetch", fetchMock);
+  render(<LanguageProvider><ReadPage /></LanguageProvider>);
+
+  fireEvent.click(screen.getByRole("button", { name: "Daily Life" }));
+  expect(await screen.findByRole("alert")).toHaveTextContent("No passage was generated.");
+  expect(screen.queryByRole("article")).not.toBeInTheDocument();
+  fireEvent.click(screen.getByRole("button", { name: "Try again" }));
+  fireEvent.click(screen.getByRole("button", { name: "Daily Life" }));
+  expect(await screen.findByRole("heading", { name: "近所の公園" })).toBeInTheDocument();
+  expect(screen.getByRole("button", { name: "小さな公園です。" })).toBeInTheDocument();
+  expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+  expect(fetchMock.mock.calls.map(([, request]) => JSON.parse(request.body))).toEqual([
+    { language: "ja", level: "N5", topic: "Daily Life" },
+    { language: "ja", level: "N5", topic: "Daily Life" },
+  ]);
+});
