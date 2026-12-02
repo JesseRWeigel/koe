@@ -41,6 +41,7 @@ export default function PitchPage() {
   const entries = activeFilter
     ? getPitchByPattern(activeFilter)
     : getPitchEntries();
+  const filterLabel = PATTERN_FILTERS.find((filter) => filter.value === activeFilter)?.label;
 
   return (
     <>
@@ -77,10 +78,12 @@ export default function PitchPage() {
         </section>
 
         {/* Filters */}
-        <div className="flex flex-wrap gap-2">
+        <div role="group" aria-label="Pitch accent filters" className="flex flex-wrap gap-2">
           {PATTERN_FILTERS.map((filter) => (
             <button
               key={filter.label}
+              type="button"
+              aria-pressed={activeFilter === filter.value}
               onClick={() => setActiveFilter(filter.value)}
               className={`rounded-full border px-3 py-1 text-sm transition-colors ${
                 activeFilter === filter.value
@@ -92,6 +95,10 @@ export default function PitchPage() {
             </button>
           ))}
         </div>
+
+        <p role="status" className="sr-only">
+          {entries.length} {entries.length === 1 ? "example" : "examples"}{activeFilter ? ` for ${filterLabel}` : " across all patterns"}.
+        </p>
 
         <p id="pitch-word-audio-note" className="text-sm text-muted-foreground">
           Browser audio reads the word by itself, without <span lang="ja">が</span>.
