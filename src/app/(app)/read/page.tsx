@@ -162,7 +162,11 @@ export default function ReadPage() {
 
         {passage !== null && !error && (
           <>
-            <ReadingPassage content={passage.content} canSaveSpanish={!loading && passage.language === "es"} />
+            <ReadingPassage
+              content={passage.content}
+              language={passage.language}
+              canSaveWords={!loading}
+            />
             {!loading && (
               <div className="mx-auto max-w-2xl px-4 pb-8 text-center">
                 <button

@@ -16,7 +16,7 @@ describe("Spanish reader vocabulary handoff", () => {
   it("keeps punctuation readable and saves exactly the clicked word's sentence for review", async () => {
     const user = userEvent.setup();
     const { container } = render(
-      <ReadingPassage content={"Una visita\n\n¿Dónde está el café? El museo está lejos."} canSaveSpanish />
+      <ReadingPassage content={"Una visita\n\n¿Dónde está el café? El museo está lejos."} language="es" canSaveWords />
     );
     expect(container.querySelector("p")?.textContent)
       .toBe("¿Dónde está el café? El museo está lejos.");
@@ -49,7 +49,7 @@ describe("Spanish reader vocabulary handoff", () => {
     const future = new Date("2099-01-01T00:00:00Z");
     updateSrsCardState(base.id, { ...createNewCard(), due: future });
 
-    render(<ReadingPassage content={"Una visita\n\n¿Dónde está el café?"} canSaveSpanish />);
+    render(<ReadingPassage content={"Una visita\n\n¿Dónde está el café?"} language="es" canSaveWords />);
     await user.click(screen.getByRole("button", { name: "café" }));
     await user.type(screen.getByLabelText("Meaning"), "unused replacement");
     await user.click(screen.getByRole("button", { name: "Save to vocabulary" }));
@@ -62,7 +62,7 @@ describe("Spanish reader vocabulary handoff", () => {
 
   it("does not report success or create an in-memory card when storage fails, then retries once", async () => {
     const user = userEvent.setup();
-    render(<ReadingPassage content={"Una visita\n\nUn café."} canSaveSpanish />);
+    render(<ReadingPassage content={"Una visita\n\nUn café."} language="es" canSaveWords />);
     await user.click(screen.getByRole("button", { name: "café" }));
     await user.type(screen.getByLabelText("Meaning"), "coffee");
     const write = vi.spyOn(Storage.prototype, "setItem").mockImplementationOnce(() => {
@@ -85,7 +85,7 @@ describe("Spanish reader vocabulary handoff", () => {
   it("preserves unreadable storage rather than overwriting it with a new word", async () => {
     const user = userEvent.setup();
     localStorage.setItem("koe-vocabulary", "{corrupt");
-    render(<ReadingPassage content={"Una visita\n\nUn café."} canSaveSpanish />);
+    render(<ReadingPassage content={"Una visita\n\nUn café."} language="es" canSaveWords />);
     await user.click(screen.getByRole("button", { name: "café" }));
     await user.type(screen.getByLabelText("Meaning"), "coffee");
     await user.click(screen.getByRole("button", { name: "Save to vocabulary" }));

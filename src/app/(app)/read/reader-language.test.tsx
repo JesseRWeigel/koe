@@ -1,8 +1,10 @@
-import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, expect, it, vi } from "vitest";
 import { LanguageProvider, useLanguage } from "@/lib/context/language-context";
 import ReadPage from "./page";
+import { getDueVocabCards } from "@/lib/srs/srs-storage";
+import { getWords, resetStore } from "@/lib/vocabulary/store";
 
 vi.mock("@/components/ui/sidebar", () => ({ SidebarTrigger: () => null }));
 
@@ -14,6 +16,7 @@ function ExternalLanguageSwitch() {
 afterEach(() => {
   cleanup();
   localStorage.clear();
+  resetStore();
   vi.unstubAllGlobals();
 });
 
@@ -87,10 +90,57 @@ it.each([
   fireEvent.click(screen.getByRole("button", { name: "Try again" }));
   fireEvent.click(screen.getByRole("button", { name: "Daily Life" }));
   expect(await screen.findByRole("heading", { name: "近所の公園" })).toBeInTheDocument();
-  expect(screen.getByRole("button", { name: "小さな公園です。" })).toBeInTheDocument();
+  expect(screen.getByRole("article")).toHaveTextContent("小さな公園です。");
   expect(screen.queryByRole("alert")).not.toBeInTheDocument();
   expect(fetchMock.mock.calls.map(([, request]) => JSON.parse(request.body))).toEqual([
     { language: "ja", level: "N5", topic: "Daily Life" },
     { language: "ja", level: "N5", topic: "Daily Life" },
   ]);
+});
+
+it("renders a Japanese passage with individually focusable words and unchanged punctuation", async () => {
+  localStorage.setItem("koe-language", "ja");
+  vi.stubGlobal("fetch", vi.fn(async () => new Response("近所の公園\n朝です。猫が公園にいます。")));
+  render(<LanguageProvider><ReadPage /></LanguageProvider>);
+  const user = userEvent.setup();
+
+  await user.click(screen.getByRole("button", { name: "Daily Life" }));
+  await screen.findByRole("button", { name: "Choose a different topic" });
+  const article = screen.getByRole("article");
+  expect(article).toHaveAttribute("lang", "ja");
+  expect(article.querySelector("p")?.textContent).toBe("朝です。猫が公園にいます。");
+  expect(screen.queryByRole("button", { name: "猫が公園にいます。" })).not.toBeInTheDocument();
+  const word = screen.getByRole("button", { name: "公園" });
+  word.focus();
+  await user.keyboard("{Enter}");
+  const dialog = within(screen.getByRole("dialog"));
+  expect(dialog.getByText("公園")).toHaveAttribute("lang", "ja");
+  await user.type(dialog.getByLabelText("Meaning"), "park");
+  await user.click(dialog.getByRole("button", { name: "Save to vocabulary" }));
+  expect(dialog.getByRole("status")).toHaveTextContent("Saved with its sentence.");
+  resetStore();
+  const saved = getWords("ja");
+  expect(saved).toMatchObject([{ word: "公園", meaning: "park", contextSentences: ["猫が公園にいます。"] }]);
+  expect(getDueVocabCards(saved).map(({ id }) => id)).toEqual([saved[0].id]);
+  expect(getWords("es")).toEqual([]);
+});
+
+it("does not offer to save a word from an incomplete Japanese stream", async () => {
+  localStorage.setItem("koe-language", "ja");
+  let stream!: ReadableStreamDefaultController<Uint8Array>;
+  const encoder = new TextEncoder();
+  vi.stubGlobal("fetch", vi.fn(async () => new Response(new ReadableStream({
+    start(controller) {
+      stream = controller;
+      stream.enqueue(encoder.encode("近所の公園\n猫が公園"));
+    },
+  }))));
+  render(<LanguageProvider><ReadPage /></LanguageProvider>);
+
+  fireEvent.click(screen.getByRole("button", { name: "Daily Life" }));
+  expect(await screen.findByText("猫が公園")).toBeInTheDocument();
+  expect(screen.queryByRole("button", { name: "公園" })).not.toBeInTheDocument();
+  stream.enqueue(encoder.encode("にいます。"));
+  stream.close();
+  expect(await screen.findByRole("button", { name: "公園" })).toBeInTheDocument();
 });
