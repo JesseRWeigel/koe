@@ -1,6 +1,7 @@
 "use client";
 
 import * as React from "react";
+import type { LanguageCode } from "@/lib/languages";
 import { saveReaderWord } from "@/lib/vocabulary/store";
 import {
   Popover,
@@ -11,10 +12,14 @@ import {
 
 interface ReadingPassageProps {
   content: string;
-  canSaveSpanish?: boolean;
+  language?: LanguageCode;
+  canSaveWords?: boolean;
 }
 
-function WordToken({ word, sentence }: { word: string; sentence?: string }) {
+function WordToken({ word, source }: {
+  word: string;
+  source?: { sentence: string; language: "ja" | "es" };
+}) {
   const [meaning, setMeaning] = React.useState("");
   const [status, setStatus] = React.useState<ReturnType<typeof saveReaderWord>>();
   const meaningId = React.useId();
@@ -23,17 +28,21 @@ function WordToken({ word, sentence }: { word: string; sentence?: string }) {
 
   return (
     <Popover>
-      <PopoverTrigger className="cursor-pointer rounded px-0.5 transition-colors hover:bg-primary/10 focus-visible:bg-primary/20 focus-visible:outline-none">
+      <PopoverTrigger
+        className={`cursor-pointer rounded transition-colors hover:bg-primary/10 focus-visible:bg-primary/20 focus-visible:outline-none ${source?.language === "ja" ? "" : "px-0.5"}`}
+      >
         {trimmed}
       </PopoverTrigger>
       <PopoverContent side="top" sideOffset={8} className="w-auto max-w-xs">
-        <PopoverTitle className="text-sm font-medium">{trimmed}</PopoverTitle>
-        {sentence ? (
+        <PopoverTitle lang={source?.language === "ja" ? "ja" : undefined} className="text-sm font-medium">
+          {trimmed}
+        </PopoverTitle>
+        {source ? (
           <form
             className="flex flex-col gap-2"
             onSubmit={(event) => {
               event.preventDefault();
-              setStatus(saveReaderWord(trimmed, meaning, sentence));
+              setStatus(saveReaderWord(trimmed, meaning, source.sentence, source.language));
             }}
           >
             <label htmlFor={meaningId}>Meaning</label>
@@ -63,32 +72,47 @@ function WordToken({ word, sentence }: { word: string; sentence?: string }) {
   );
 }
 
-const spanishSentences = typeof Intl.Segmenter === "function"
-  ? new Intl.Segmenter("es", { granularity: "sentence" })
-  : null;
-const spanishWords = typeof Intl.Segmenter === "function"
-  ? new Intl.Segmenter("es", { granularity: "word" })
-  : null;
+type CaptureLanguage = "ja" | "es";
 
-function PassageLine({ line, canSaveSpanish }: { line: string; canSaveSpanish: boolean }) {
+function makeSegmenter(language: CaptureLanguage, granularity: "sentence" | "word") {
+  return typeof Intl.Segmenter === "function"
+    ? new Intl.Segmenter(language, { granularity })
+    : null;
+}
+
+const segmenters = {
+  ja: { words: makeSegmenter("ja", "word"), sentences: makeSegmenter("ja", "sentence") },
+  es: { words: makeSegmenter("es", "word"), sentences: makeSegmenter("es", "sentence") },
+};
+
+function PassageLine({ line, language, canSaveWords }: {
+  line: string;
+  language?: LanguageCode;
+  canSaveWords: boolean;
+}) {
   if (!line.trim()) return null;
 
-  if (canSaveSpanish && spanishSentences && spanishWords) {
-    const words = spanishWords;
-    return (
-      <p className="mb-4 leading-relaxed">
-        {Array.from(spanishSentences.segment(line), ({ segment: sentence, index }) =>
-          Array.from(words.segment(sentence), (token) =>
-            token.isWordLike ? (
-              <WordToken key={`es-${index + token.index}`} word={token.segment} sentence={sentence} />
-            ) : (
-              <React.Fragment key={index + token.index}>{token.segment}</React.Fragment>
+  if (canSaveWords && (language === "ja" || language === "es")) {
+    const { sentences, words } = segmenters[language];
+    if (sentences && words) {
+      return (
+        <p className="mb-4 leading-relaxed">
+          {Array.from(sentences.segment(line), ({ segment: sentence, index }) =>
+            Array.from(words.segment(sentence), (token) =>
+              token.isWordLike ? (
+                <WordToken key={`${language}-${index + token.index}`} word={token.segment} source={{ sentence, language }} />
+              ) : (
+                <React.Fragment key={index + token.index}>{token.segment}</React.Fragment>
+              )
             )
-          )
-        )}
-      </p>
-    );
+          )}
+        </p>
+      );
+    }
   }
+
+  // Keep partial passages and browsers without a segmenter readable.
+  if (language === "ja") return <p className="mb-4 leading-relaxed">{line}</p>;
 
   // Preserve the existing display for languages without vocabulary capture.
   const tokens = line.split(/(\s+)/);
@@ -105,20 +129,29 @@ function PassageLine({ line, canSaveSpanish }: { line: string; canSaveSpanish: b
   );
 }
 
-export function ReadingPassage({ content, canSaveSpanish = false }: ReadingPassageProps) {
+export function ReadingPassage({
+  content,
+  language,
+  canSaveWords = false,
+}: ReadingPassageProps) {
   const lines = content.split("\n");
   const title = lines[0]?.trim();
   const body = lines.slice(1).join("\n").trim();
   const paragraphs = body.split(/\n\s*\n/);
 
   return (
-    <article className="mx-auto max-w-2xl px-4 py-8">
+    <article lang={language === "ja" ? "ja" : undefined} className="mx-auto max-w-2xl px-4 py-8">
       {title && (
         <h2 className="mb-6 text-2xl font-bold tracking-tight">{title}</h2>
       )}
       <div className="text-lg leading-loose tracking-wide">
         {paragraphs.map((para, i) => (
-          <PassageLine key={i} line={para.replace(/\n/g, " ")} canSaveSpanish={canSaveSpanish} />
+          <PassageLine
+            key={i}
+            line={para.replace(/\n/g, " ")}
+            language={language}
+            canSaveWords={canSaveWords}
+          />
         ))}
       </div>
     </article>

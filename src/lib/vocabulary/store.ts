@@ -88,14 +88,15 @@ export function addWord(item: NewVocabularyItem): VocabularyItem {
 export function saveReaderWord(
   word: string,
   meaning: string,
-  sentence: string
+  sentence: string,
+  languageCode: "ja" | "es"
 ): "saved" | "already-saved" | "invalid" | "unavailable" {
   word = word.trim();
   meaning = meaning.trim();
   sentence = sentence.trim();
   if (!word || !meaning || !sentence) return "invalid";
 
-  const key = (text: string) => text.trim().normalize("NFC").toLocaleLowerCase("es");
+  const key = (text: string) => text.trim().normalize("NFC").toLocaleLowerCase(languageCode);
   // Read the current durable list rather than overwriting another tab's
   // earlier save or treating unreadable storage as an empty vocabulary.
   let current: VocabularyItem[];
@@ -109,7 +110,7 @@ export function saveReaderWord(
     return "unavailable";
   }
   const index = current.findIndex(
-    (item) => item.languageCode === "es" && key(item.word) === key(word)
+    (item) => item.languageCode === languageCode && key(item.word) === key(word)
   );
   const existing = current[index];
   if (existing?.contextSentences.includes(sentence)) {
@@ -133,7 +134,7 @@ export function saveReaderWord(
       reading: null,
       meaning,
       partOfSpeech: "expression",
-      languageCode: "es",
+      languageCode,
       contextSentences: [sentence],
       tags: [],
     });
