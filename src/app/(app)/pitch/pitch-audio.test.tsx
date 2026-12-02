@@ -1,7 +1,7 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
-import { act, cleanup, render, screen, fireEvent } from "@testing-library/react";
+import { act, cleanup, render, screen, fireEvent, within } from "@testing-library/react";
 import PitchPage from "./page";
-import { getPitchEntries } from "@/lib/languages/pitch-accent";
+import { getPitchByPattern, getPitchEntries } from "@/lib/languages/pitch-accent";
 
 // Mock SpeechSynthesisUtterance since jsdom doesn't provide it
 class MockSpeechSynthesisUtterance {
@@ -59,6 +59,30 @@ describe("Pitch Page", () => {
     cleanup();
     vi.useRealTimers();
     vi.restoreAllMocks();
+  });
+
+  it("exposes the selected pitch filter and announces how many examples remain", () => {
+    render(<PitchPage />);
+
+    const filters = screen.getByRole("group", { name: "Pitch accent filters" });
+    const all = within(filters).getByRole("button", { name: "All", pressed: true });
+    const odaka = within(filters).getByRole("button", { name: "Odaka", pressed: false });
+    const results = screen.getByRole("status");
+    expect(results).toHaveTextContent(`${getPitchEntries().length} examples`);
+
+    odaka.focus();
+    fireEvent.click(odaka);
+
+    expect(odaka).toHaveFocus();
+    expect(odaka).toHaveAttribute("aria-pressed", "true");
+    expect(all).toHaveAttribute("aria-pressed", "false");
+    expect(results).toHaveTextContent(`${getPitchByPattern("odaka").length} examples for Odaka`);
+    expect(within(filters).getAllByRole("button", { pressed: true })).toEqual([odaka]);
+
+    fireEvent.click(all);
+
+    expect(results).toHaveTextContent(`${getPitchEntries().length} examples`);
+    expect(within(filters).getAllByRole("button", { pressed: true })).toEqual([all]);
   });
 
   it("renders a play button for each pitch example", () => {
