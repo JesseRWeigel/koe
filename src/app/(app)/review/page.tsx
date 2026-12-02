@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { SidebarTrigger } from "@/components/ui/sidebar";
 import { Separator } from "@/components/ui/separator";
@@ -9,7 +9,6 @@ import { Flashcard } from "@/components/review/flashcard";
 import { RatingBar } from "@/components/review/rating-bar";
 import { SessionProgress } from "@/components/review/session-progress";
 import { SessionSummary } from "@/components/review/session-summary";
-import { createNewCard } from "@/lib/srs";
 import {
   createSession,
   getCurrentCard,
@@ -54,6 +53,7 @@ export default function ReviewPage() {
   const router = useRouter();
   const { language } = useLanguage();
   const [state, setState] = useState<PageState>({ kind: "loading" });
+  const ratedSessions = useRef(new WeakSet<ReviewSession>());
 
   useEffect(() => {
     resetStore();
@@ -87,23 +87,19 @@ export default function ReviewPage() {
   }, []);
 
   const handleRate = useCallback((rating: Grade) => {
-    setState((prev) => {
-      if (prev.kind !== "reviewing") return prev;
-      const result = submitRating(prev.session, rating);
+    if (state.kind !== "reviewing" || !state.revealed ||
+        ratedSessions.current.has(state.session)) return;
 
-      // Persist the updated SRS state
-      const currentCard = getCurrentCard(prev.session);
-      if (currentCard) {
-        updateSrsCardState(currentCard.id, result.updatedCard);
-      }
+    const currentCard = getCurrentCard(state.session);
+    if (!currentCard) return;
 
-      return {
-        ...prev,
-        session: result.session,
-        revealed: false,
-      };
-    });
-  }, []);
+    // A rating belongs to the revealed card, even if more inputs arrive
+    // before React commits the next card. Persist outside React's updater.
+    const result = submitRating(state.session, rating);
+    ratedSessions.current.add(state.session);
+    updateSrsCardState(currentCard.id, result.updatedCard);
+    setState({ kind: "reviewing", session: result.session, revealed: false });
+  }, [state]);
 
   const handleGoToVocabulary = useCallback(() => {
     router.push("/vocabulary");
