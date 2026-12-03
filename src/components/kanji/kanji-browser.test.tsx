@@ -55,3 +55,26 @@ it("returns focus to the kanji card that opened details from search", async () =
   fireEvent.click(within(dialog).getByRole("button", { name: "Close" }));
   await waitFor(() => expect(card).toHaveFocus());
 });
+
+it("announces a kanji search miss and returns to the same JLPT level when cleared", () => {
+  render(<KanjiBrowser />);
+  fireEvent.click(screen.getByRole("tab", { name: "N4" }));
+
+  const search = screen.getByRole("textbox", { name: "Search kanji" });
+  const status = screen.getByRole("status");
+  expect(status).toBeEmptyDOMElement();
+
+  fireEvent.change(search, { target: { value: "電車" } });
+  expect(screen.getByRole("status")).toBe(status);
+  expect(status).toHaveTextContent("2 results");
+
+  fireEvent.change(search, { target: { value: "zzzxxyy" } });
+  expect(status).toHaveTextContent("0 results");
+  expect(screen.getByText(/try a different kanji/i)).toBeVisible();
+
+  fireEvent.click(screen.getByRole("button", { name: "Clear search" }));
+  expect(search).toHaveValue("");
+  expect(search).toHaveFocus();
+  expect(status).toBeEmptyDOMElement();
+  expect(screen.getByRole("tab", { name: "N4", selected: true })).toBeTruthy();
+});
