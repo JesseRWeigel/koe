@@ -33,7 +33,7 @@ export function resetRecorder(): void {
   state = idleState();
 }
 
-export async function startRecording(): Promise<boolean> {
+export async function startRecording(): Promise<false | { finished: Promise<string | null> }> {
   if (typeof navigator === "undefined" || !navigator.mediaDevices) {
     throw new Error("Recording not supported in this environment");
   }
@@ -107,7 +107,7 @@ export async function startRecording(): Promise<boolean> {
     throw error;
   }
   state = { ...state, status: "recording" };
-  return true;
+  return { finished };
 }
 
 export function stopRecording(): Promise<string | null> {

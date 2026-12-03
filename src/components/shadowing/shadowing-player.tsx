@@ -106,7 +106,14 @@ export function ShadowingPlayer({
     setPhase("requesting");
     try {
       const started = await startRecording();
-      if (started && request === activity.current) setPhase("recording");
+      if (!started || request !== activity.current) return;
+      setPhase("recording");
+      // Browser input can end without the user pressing Stop Recording.
+      const url = await started.finished;
+      if (request !== activity.current) return;
+      setRecordingUrl(url);
+      if (!url) setRecordingError("No audio was recorded. Please try again.");
+      setPhase(url ? "compare" : "idle");
     } catch {
       if (request !== activity.current) return;
       setRecordingError("Could not start recording. Check microphone access and try again.");
@@ -114,14 +121,9 @@ export function ShadowingPlayer({
     }
   }, []);
 
-  const handleStopRecording = useCallback(async () => {
-    const request = activity.current;
+  const handleStopRecording = useCallback(() => {
     setPhase("finishing");
-    const url = await stopRecording();
-    if (request !== activity.current) return;
-    setRecordingUrl(url);
-    if (!url) setRecordingError("No audio was recorded. Please try again.");
-    setPhase(url ? "compare" : "idle");
+    void stopRecording();
   }, []);
 
   const handlePlayOriginal = useCallback(async () => {
