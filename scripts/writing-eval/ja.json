@@ -1,0 +1,31 @@
+[
+  {
+    "id": "reading-at-library",
+    "intent": "I read a book at the library. Keep polite past tense.",
+    "learner": "図書館に本を読みました。",
+    "candidates": [
+      { "id": "particle", "text": "図書館で本を読みました。", "grammar": "well-formed", "meaning": "preserves", "style": "minimal" },
+      { "id": "word-order", "text": "本を図書館で読みました。", "grammar": "well-formed", "meaning": "preserves", "style": "alternative" },
+      { "id": "borrow", "text": "図書館で本を借りました。", "grammar": "well-formed", "meaning": "changes", "style": "alternative" },
+      { "id": "unchanged", "text": "図書館に本を読みました。", "grammar": "needs-fix", "meaning": "preserves", "style": "unchanged" }
+    ]
+  },
+  {
+    "id": "past-negation",
+    "intent": "I didn't go to school yesterday. Keep polite past tense.",
+    "learner": "昨日は学校に行きませんです。",
+    "candidates": [
+      { "id": "past-negative", "text": "昨日は学校に行きませんでした。", "grammar": "well-formed", "meaning": "preserves", "style": "minimal" },
+      { "id": "past-positive", "text": "昨日は学校に行きました。", "grammar": "well-formed", "meaning": "changes", "style": "alternative" }
+    ]
+  },
+  {
+    "id": "unclear-time",
+    "intent": null,
+    "learner": "学校に行きますです。",
+    "candidates": [
+      { "id": "choose-tomorrow", "text": "明日、学校に行きます。", "grammar": "well-formed", "meaning": "uncertain", "style": "alternative" },
+      { "id": "keep-nonpast", "text": "学校に行きます。", "grammar": "well-formed", "meaning": "preserves", "style": "minimal" }
+    ]
+  }
+]

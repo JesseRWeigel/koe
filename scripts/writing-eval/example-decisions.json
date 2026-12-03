@@ -1,0 +1,10 @@
+[
+  ["reading-at-library", "particle", "accept"],
+  ["reading-at-library", "word-order", "accept"],
+  ["reading-at-library", "borrow", "accept"],
+  ["reading-at-library", "unchanged", "reject"],
+  ["past-negation", "past-negative", "accept"],
+  ["past-negation", "past-positive", "reject"],
+  ["unclear-time", "choose-tomorrow", "clarify"],
+  ["unclear-time", "keep-nonpast", "accept"]
+]
