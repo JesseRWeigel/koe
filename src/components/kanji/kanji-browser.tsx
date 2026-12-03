@@ -3,6 +3,7 @@
 import * as React from "react";
 import { SearchIcon } from "lucide-react";
 import { Input } from "@/components/ui/input";
+import { Button } from "@/components/ui/button";
 import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs";
 import {
   Dialog,
@@ -40,66 +41,94 @@ export function KanjiBrowser() {
 
   return (
     <div className="flex flex-col gap-4 p-4">
-      <div className="relative">
-        <SearchIcon className="absolute left-2.5 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
-        <Input
-          ref={searchRef}
-          aria-label="Search kanji"
-          placeholder="Search kanji, meanings, readings, or example words..."
-          value={query}
-          onChange={(e) => setQuery(e.target.value)}
-          className="pl-8"
-        />
+      <div className="flex items-center gap-2">
+        <div className="relative min-w-0 flex-1">
+          <SearchIcon
+            aria-hidden="true"
+            className="absolute left-2.5 top-1/2 size-4 -translate-y-1/2 text-muted-foreground"
+          />
+          <Input
+            ref={searchRef}
+            aria-label="Search kanji"
+            placeholder="Search kanji, meanings, readings, or example words..."
+            value={query}
+            onChange={(e) => setQuery(e.target.value)}
+            className="pl-8"
+          />
+        </div>
+        {query && (
+          <Button
+            type="button"
+            variant="outline"
+            aria-label="Clear search"
+            onClick={() => {
+              setQuery("");
+              searchRef.current?.focus();
+            }}
+          >
+            Clear
+          </Button>
+        )}
       </div>
 
-      {searchResults ? (
-        <div>
-          <h2 className="mb-3 text-sm font-medium text-muted-foreground">
-            {searchResults.length} result{searchResults.length !== 1 ? "s" : ""}
-          </h2>
-          <div className="grid grid-cols-[repeat(auto-fill,minmax(120px,1fr))] gap-3">
-            {searchResults.map((kanji) => (
-              <KanjiCard
-                key={kanji.character}
-                kanji={kanji}
-                onClick={handleSelect}
-              />
-            ))}
-          </div>
+      <div>
+        <div role="status" aria-atomic="true">
+          {searchResults && (
+            <h2 className="mb-3 text-sm font-medium text-muted-foreground">
+              {searchResults.length} result{searchResults.length !== 1 ? "s" : ""}
+            </h2>
+          )}
         </div>
-      ) : (
-        <Tabs value={level} onValueChange={setLevel}>
-          <TabsList>
-            {levels.map((level) => (
-              <TabsTrigger key={level} value={level}>
-                {level}
-              </TabsTrigger>
-            ))}
-          </TabsList>
-          {levels.map((level) => {
-            const kanji = getKanjiByLevel(level);
-            return (
-              <TabsContent key={level} value={level}>
-                {kanji.length === 0 ? (
-                  <p className="py-8 text-center text-sm text-muted-foreground">
-                    No kanji data for {level} yet.
-                  </p>
-                ) : (
-                  <div className="grid grid-cols-[repeat(auto-fill,minmax(120px,1fr))] gap-3">
-                    {kanji.map((k) => (
-                      <KanjiCard
-                        key={k.character}
-                        kanji={k}
-                        onClick={handleSelect}
-                      />
-                    ))}
-                  </div>
-                )}
-              </TabsContent>
-            );
-          })}
-        </Tabs>
-      )}
+        {searchResults ? (
+          searchResults.length === 0 ? (
+            <p className="text-sm text-muted-foreground">
+              Try a different kanji, reading, meaning, or example word.
+            </p>
+          ) : (
+            <div className="grid grid-cols-[repeat(auto-fill,minmax(120px,1fr))] gap-3">
+              {searchResults.map((kanji) => (
+                <KanjiCard
+                  key={kanji.character}
+                  kanji={kanji}
+                  onClick={handleSelect}
+                />
+              ))}
+            </div>
+          )
+        ) : (
+          <Tabs value={level} onValueChange={setLevel}>
+            <TabsList>
+              {levels.map((level) => (
+                <TabsTrigger key={level} value={level}>
+                  {level}
+                </TabsTrigger>
+              ))}
+            </TabsList>
+            {levels.map((level) => {
+              const kanji = getKanjiByLevel(level);
+              return (
+                <TabsContent key={level} value={level}>
+                  {kanji.length === 0 ? (
+                    <p className="py-8 text-center text-sm text-muted-foreground">
+                      No kanji data for {level} yet.
+                    </p>
+                  ) : (
+                    <div className="grid grid-cols-[repeat(auto-fill,minmax(120px,1fr))] gap-3">
+                      {kanji.map((k) => (
+                        <KanjiCard
+                          key={k.character}
+                          kanji={k}
+                          onClick={handleSelect}
+                        />
+                      ))}
+                    </div>
+                  )}
+                </TabsContent>
+              );
+            })}
+          </Tabs>
+        )}
+      </div>
 
       <Dialog open={dialogOpen} onOpenChange={setDialogOpen}>
         <DialogContent
