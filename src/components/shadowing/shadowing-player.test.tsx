@@ -3,7 +3,7 @@ import { afterEach, expect, it, vi } from "vitest";
 import { ShadowingPlayer } from "./shadowing-player";
 
 const recorder = vi.hoisted(() => ({
-  startRecording: vi.fn(async () => true),
+  startRecording: vi.fn<() => Promise<false | { finished: Promise<string | null> }>>(),
   stopRecording: vi.fn<() => Promise<string | null>>(),
   resetRecorder: vi.fn(),
 }));
@@ -27,7 +27,9 @@ const sentence = (key: string) => (
 
 async function stopWithDeferredClip() {
   let resolve!: (url: string) => void;
-  recorder.stopRecording.mockReturnValueOnce(new Promise((done) => { resolve = done; }));
+  const finished = new Promise<string>((done) => { resolve = done; });
+  recorder.startRecording.mockResolvedValueOnce({ finished });
+  recorder.stopRecording.mockReturnValueOnce(finished);
   fireEvent.click(screen.getByRole("button", { name: "2. Record Yourself" }));
   fireEvent.click(await screen.findByRole("button", { name: "Stop Recording" }));
   expect(screen.getByRole("button", { name: /finishing recording/i })).toBeDisabled();
