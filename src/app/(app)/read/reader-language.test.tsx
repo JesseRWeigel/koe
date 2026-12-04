@@ -144,3 +144,21 @@ it("does not offer to save a word from an incomplete Japanese stream", async () 
   stream.close();
   expect(await screen.findByRole("button", { name: "公園" })).toBeInTheDocument();
 });
+
+it("treats a single-line Japanese response as passage text and saves a word", async () => {
+  localStorage.setItem("koe-language", "ja");
+  vi.stubGlobal("fetch", vi.fn(async () => new Response("  猫が公園にいます。\n  ")));
+  render(<LanguageProvider><ReadPage /></LanguageProvider>);
+  const user = userEvent.setup();
+
+  await user.click(screen.getByRole("button", { name: "Daily Life" }));
+  await screen.findByRole("button", { name: "Choose a different topic" });
+  const article = within(screen.getByRole("article"));
+  expect(article.queryByRole("heading")).not.toBeInTheDocument();
+  await user.click(article.getByRole("button", { name: "公園" }));
+  const dialog = within(screen.getByRole("dialog"));
+  await user.type(dialog.getByLabelText("Meaning"), "park");
+  await user.click(dialog.getByRole("button", { name: "Save to vocabulary" }));
+  expect(dialog.getByRole("status")).toHaveTextContent("Saved with its sentence.");
+  expect(getWords("ja")).toMatchObject([{ word: "公園", meaning: "park", contextSentences: ["猫が公園にいます。"] }]);
+});
