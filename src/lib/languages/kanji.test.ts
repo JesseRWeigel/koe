@@ -118,6 +118,14 @@ describe('kanji data', () => {
       expect(results[0].character).toBe('火');
     });
 
+    it('includes example meanings after direct hits without adding duplicate cards', () => {
+      const school = searchKanji('school').map((entry) => entry.character);
+      expect(school[0]).toBe('校');
+      expect(school).toContain('小'); // 小学校 / elementary school
+      expect(school.filter((character) => character === '校')).toEqual(['校']);
+      expect(searchKanji('TEACHER').map((entry) => entry.character)).toEqual(['先', '生']);
+    });
+
     it('finds kanji by partial meaning', () => {
       const results = searchKanji('moun');
       expect(results.length).toBeGreaterThan(0);

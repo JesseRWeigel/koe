@@ -1124,7 +1124,7 @@ export function searchKanji(query: string): KanjiEntry[] {
   const meaningQuery = trimmed.toLowerCase();
   const readingQuery = foldKana(trimmed);
 
-  return kanjiData.filter((k) =>
+  const directMatches = kanjiData.filter((k) =>
     k.character === trimmed ||
     k.meanings.some((meaning) => meaning.toLowerCase().includes(meaningQuery)) ||
     k.readings.on.some((reading) => foldKana(reading).includes(readingQuery)) ||
@@ -1133,4 +1133,11 @@ export function searchKanji(query: string): KanjiEntry[] {
       example.word === trimmed || foldKana(example.reading) === readingQuery,
     ),
   );
+
+  // Keep existing matches in their original order, followed by example glosses.
+  const glossMatches = kanjiData.filter((k) =>
+    !directMatches.includes(k) &&
+    k.exampleWords.some((example) => example.meaning.toLowerCase().includes(meaningQuery)),
+  );
+  return [...directMatches, ...glossMatches];
 }
