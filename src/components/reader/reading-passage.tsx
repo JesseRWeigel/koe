@@ -135,8 +135,11 @@ export function ReadingPassage({
   canSaveWords = false,
 }: ReadingPassageProps) {
   const lines = content.split("\n");
-  const title = lines[0]?.trim();
-  const body = lines.slice(1).join("\n").trim();
+  const remainingText = lines.slice(1).join("\n").trim();
+  // A completed Japanese response can omit the requested title line.
+  const isUntitled = language === "ja" && canSaveWords && !remainingText;
+  const title = isUntitled ? "" : lines[0]?.trim();
+  const body = isUntitled ? content.trim() : remainingText;
   const paragraphs = body.split(/\n\s*\n/);
 
   return (
