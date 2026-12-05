@@ -67,6 +67,7 @@ export default function ReadPage() {
           reader.releaseLock();
         }
       } catch (err) {
+        setPassage(null);
         setError(
           err instanceof Error ? err.message : "Failed to generate passage"
         );
@@ -151,12 +152,22 @@ export default function ReadPage() {
         {error && (
           <div className="mx-auto max-w-2xl px-4 py-8 text-center">
             <p role="alert" className="text-destructive mb-4">{error}</p>
-            <button
-              className="text-sm text-primary underline underline-offset-4"
-              onClick={handleStartOver}
-            >
-              Try again
-            </button>
+            <div className="flex flex-wrap justify-center gap-4">
+              <button
+                type="button"
+                className="text-sm text-primary underline underline-offset-4"
+                onClick={handleNewPassage}
+              >
+                Try again
+              </button>
+              <button
+                type="button"
+                className="text-sm text-muted-foreground underline underline-offset-4"
+                onClick={handleStartOver}
+              >
+                Choose a different topic
+              </button>
+            </div>
           </div>
         )}
 
