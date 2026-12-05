@@ -1,4 +1,4 @@
-import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, expect, it, vi } from "vitest";
 import { LanguageProvider, useLanguage } from "@/lib/context/language-context";
@@ -88,7 +88,6 @@ it.each([
   expect(await screen.findByRole("alert")).toHaveTextContent("No passage was generated.");
   expect(screen.queryByRole("article")).not.toBeInTheDocument();
   fireEvent.click(screen.getByRole("button", { name: "Try again" }));
-  fireEvent.click(screen.getByRole("button", { name: "Daily Life" }));
   expect(await screen.findByRole("heading", { name: "近所の公園" })).toBeInTheDocument();
   expect(screen.getByRole("article")).toHaveTextContent("小さな公園です。");
   expect(screen.queryByRole("alert")).not.toBeInTheDocument();
@@ -161,4 +160,34 @@ it("treats a single-line Japanese response as passage text and saves a word", as
   await user.click(dialog.getByRole("button", { name: "Save to vocabulary" }));
   expect(dialog.getByRole("status")).toHaveTextContent("Saved with its sentence.");
   expect(getWords("ja")).toMatchObject([{ word: "公園", meaning: "park", contextSentences: ["猫が公園にいます。"] }]);
+});
+
+it("can choose a different topic after an interrupted Japanese passage", async () => {
+  localStorage.setItem("koe-language", "ja");
+  let stream!: ReadableStreamDefaultController<Uint8Array>;
+  const fetchMock = vi.fn()
+    .mockImplementationOnce(async () => new Response(new ReadableStream({
+      start(controller) {
+        stream = controller;
+        controller.enqueue(new TextEncoder().encode("猫が公園にいます。"));
+      },
+    })))
+    .mockImplementationOnce(async () => new Response("駅で待ちます。"));
+  vi.stubGlobal("fetch", fetchMock);
+  render(<LanguageProvider><ReadPage /></LanguageProvider>);
+
+  fireEvent.click(screen.getByRole("button", { name: "Daily Life" }));
+  expect(await screen.findByRole("article")).toHaveTextContent("猫が公園にいます。");
+  expect(screen.queryByRole("button", { name: "公園" })).not.toBeInTheDocument();
+  await act(async () => stream.error(new Error("Connection lost")));
+  expect(await screen.findByRole("alert")).toHaveTextContent("Connection lost");
+  expect(screen.queryByRole("article")).not.toBeInTheDocument();
+  fireEvent.click(screen.getByRole("button", { name: "Choose a different topic" }));
+  expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+  expect(fetchMock).toHaveBeenCalledTimes(1);
+  fireEvent.click(screen.getByRole("button", { name: "Travel" }));
+  expect(await screen.findByRole("article")).toHaveTextContent("駅で待ちます。");
+  expect(fetchMock).toHaveBeenNthCalledWith(2, "/api/content", expect.objectContaining({
+    body: JSON.stringify({ language: "ja", level: "N5", topic: "Travel" }),
+  }));
 });
