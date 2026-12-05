@@ -79,14 +79,17 @@ it("announces a kanji search miss and returns to the same JLPT level when cleare
   expect(screen.getByRole("tab", { name: "N4", selected: true })).toBeTruthy();
 });
 
-it("finds the kanji for an example's English meaning", () => {
-  render(<KanjiBrowser />);
-  fireEvent.change(screen.getByRole("textbox", { name: "Search kanji" }), {
-    target: { value: "  WeDNeSdAy  " },
-  });
+it.each(["  WeDNeSdAy  ", "ＷｅＤＮｅＳｄＡｙ"])(
+  "finds the kanji for an example's English meaning: %s",
+  (value) => {
+    render(<KanjiBrowser />);
+    fireEvent.change(screen.getByRole("textbox", { name: "Search kanji" }), {
+      target: { value },
+    });
 
-  expect(screen.getByRole("status")).toHaveTextContent("1 result");
-  const card = screen.getByText("水", { exact: true }).closest("button")!;
-  fireEvent.click(card);
-  expect(within(screen.getByRole("dialog")).getByText(/Wednesday/)).toBeVisible();
-});
+    expect(screen.getByRole("status")).toHaveTextContent("1 result");
+    const card = screen.getByText("水", { exact: true }).closest("button")!;
+    fireEvent.click(card);
+    expect(within(screen.getByRole("dialog")).getByText(/Wednesday/)).toBeVisible();
+  },
+);
