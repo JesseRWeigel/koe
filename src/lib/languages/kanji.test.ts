@@ -126,6 +126,15 @@ describe('kanji data', () => {
       expect(searchKanji('TEACHER').map((entry) => entry.character)).toEqual(['先', '生']);
     });
 
+    it.each([['ｆｉｒｅ', 'fire'], ['ＷＥＤＮＥＳＤＡＹ', 'wednesday'], ['　ＳｃＨｏＯｌ　', 'school']])(
+      'matches full-width English input like its ASCII equivalent: %s',
+      (query, ascii) => {
+        const expected = searchKanji(ascii).map((entry) => entry.character);
+        expect(expected.length).toBeGreaterThan(0);
+        expect(searchKanji(query).map((entry) => entry.character)).toEqual(expected);
+      },
+    );
+
     it('finds kanji by partial meaning', () => {
       const results = searchKanji('moun');
       expect(results.length).toBeGreaterThan(0);

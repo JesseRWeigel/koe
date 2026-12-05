@@ -1121,7 +1121,8 @@ function foldKana(text: string): string {
 export function searchKanji(query: string): KanjiEntry[] {
   const trimmed = query.trim();
   if (!trimmed) return [];
-  const meaningQuery = trimmed.toLowerCase();
+  // Japanese input methods can enter English search terms at full width.
+  const meaningQuery = trimmed.normalize('NFKC').toLowerCase();
   const readingQuery = foldKana(trimmed);
 
   const directMatches = kanjiData.filter((k) =>
