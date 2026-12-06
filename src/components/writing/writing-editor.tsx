@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
 import {
@@ -50,6 +50,8 @@ function countWords(text: string): number {
 
 export function WritingEditor({ onCorrection }: WritingEditorProps) {
   const [text, setText] = useState("");
+  const [selectedPrompt, setSelectedPrompt] = useState<string | null>(null);
+  const writingInput = useRef<HTMLTextAreaElement>(null);
   const { language: langCode, setLanguage: setContextLanguage } = useLanguage();
   const language = codeToLanguage(langCode);
   const [level, setLevel] = useState<Level>(langCode === "ja" ? "N5" : "A1");
@@ -61,11 +63,17 @@ export function WritingEditor({ onCorrection }: WritingEditorProps) {
     if (!value) return;
     const lang = value as Language;
     setContextLanguage(languageToCode(lang));
+    setSelectedPrompt(null);
     // Reset level to first available for the new language
     setLevel(LEVELS[lang][0].value);
   }
 
   function applyPromptSuggestion(prompt: string) {
+    if (langCode === "ja") {
+      setSelectedPrompt(prompt);
+      writingInput.current?.focus();
+      return;
+    }
     setText(prompt);
   }
 
@@ -172,8 +180,9 @@ export function WritingEditor({ onCorrection }: WritingEditorProps) {
           {WRITING_PROMPTS.map((prompt) => (
             <Button
               key={prompt}
-              variant="outline"
+              variant={langCode === "ja" && selectedPrompt === prompt ? "secondary" : "outline"}
               size="sm"
+              aria-pressed={langCode === "ja" ? selectedPrompt === prompt : undefined}
               onClick={() => applyPromptSuggestion(prompt)}
               disabled={loading}
             >
@@ -182,6 +191,16 @@ export function WritingEditor({ onCorrection }: WritingEditorProps) {
           ))}
         </div>
       </div>
+
+      {langCode === "ja" && (
+        <p
+          id="writing-prompt"
+          role="status"
+          className={selectedPrompt ? "text-sm text-muted-foreground" : "sr-only"}
+        >
+          {selectedPrompt && `Prompt: ${selectedPrompt}`}
+        </p>
+      )}
 
       {/* Writing area */}
       <div className="space-y-2">
@@ -193,6 +212,8 @@ export function WritingEditor({ onCorrection }: WritingEditorProps) {
         </label>
         <Textarea
           id="writing-input"
+          ref={writingInput}
+          aria-describedby={langCode === "ja" && selectedPrompt ? "writing-prompt" : undefined}
           placeholder="Start writing here..."
           value={text}
           onChange={(e) => setText(e.target.value)}
