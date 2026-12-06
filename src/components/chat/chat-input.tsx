@@ -22,6 +22,8 @@ export function ChatInput({ onSend, disabled }: ChatInputProps) {
   const handleKeyDown = useCallback(
     (e: KeyboardEvent<HTMLTextAreaElement>) => {
       if (e.key === "Enter" && !e.shiftKey) {
+        // Enter may still belong to the IME while it commits a candidate.
+        if (e.nativeEvent.isComposing || e.nativeEvent.keyCode === 229) return;
         e.preventDefault();
         handleSend();
       }
