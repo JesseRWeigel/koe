@@ -93,3 +93,17 @@ it.each(["  WeDNeSdAy  ", "ＷｅＤＮｅＳｄＡｙ"])(
     expect(within(screen.getByRole("dialog")).getByText(/Wednesday/)).toBeVisible();
   },
 );
+
+it.each(["でんし", "ﾃﾞﾝｼ"])(
+  "finds kanji by the start of an example reading: %s",
+  (value) => {
+    render(<KanjiBrowser />);
+    fireEvent.change(screen.getByRole("textbox", { name: "Search kanji" }), {
+      target: { value },
+    });
+
+    expect(screen.getByRole("status")).toHaveTextContent("2 results");
+    expect(screen.getByText("車", { exact: true })).toBeVisible();
+    expect(screen.getByText("電", { exact: true })).toBeVisible();
+  },
+);
