@@ -1140,5 +1140,12 @@ export function searchKanji(query: string): KanjiEntry[] {
     !directMatches.includes(k) &&
     k.exampleWords.some((example) => example.meaning.toLowerCase().includes(meaningQuery)),
   );
-  return [...directMatches, ...glossMatches];
+  const matches = [...directMatches, ...glossMatches];
+  // Add example-reading prefixes without changing the order of existing hits.
+  if (!/^[ぁ-ゖゝゞー]{2,}$/.test(readingQuery)) return matches;
+
+  return [...matches, ...kanjiData.filter((k) =>
+    !matches.includes(k) &&
+    k.exampleWords.some((example) => foldKana(example.reading).startsWith(readingQuery)),
+  )];
 }
