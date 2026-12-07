@@ -1,3 +1,4 @@
+import { foldKana } from "@/lib/languages/fold-kana";
 import type { LanguageCode } from "@/lib/languages";
 
 export interface VocabularyItem {
@@ -186,13 +187,20 @@ export function searchWords(
   languageCode?: string
 ): VocabularyItem[] {
   const lowerQuery = query.toLowerCase();
+  const japaneseQuery = foldKana(query).toLowerCase();
   const filtered = languageCode
     ? words.filter((w) => w.languageCode === languageCode)
     : words;
-  return filtered.filter(
-    (w) =>
+  return filtered.filter((w) => {
+    if (w.languageCode === "ja") {
+      return [w.word, w.meaning, w.reading].some((field) =>
+        field != null && foldKana(field).toLowerCase().includes(japaneseQuery)
+      );
+    }
+    return (
       w.word.toLowerCase().includes(lowerQuery) ||
       w.meaning.toLowerCase().includes(lowerQuery) ||
       (w.reading && w.reading.toLowerCase().includes(lowerQuery))
-  );
+    );
+  });
 }

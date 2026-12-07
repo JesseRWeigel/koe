@@ -1,3 +1,5 @@
+import { foldKana } from "./fold-kana";
+
 export interface Radical {
   character: string;
   meaning: string;
@@ -1110,12 +1112,6 @@ export function getKanjiByRadical(radical: string): KanjiEntry[] {
 
 export function getKanji(character: string): KanjiEntry | undefined {
   return kanjiData.find((k) => k.character === character);
-}
-
-function foldKana(text: string): string {
-  return text.normalize('NFKC').replace(/[ァ-ヶ]/g, (kana) =>
-    String.fromCharCode(kana.charCodeAt(0) - 0x60),
-  );
 }
 
 export function searchKanji(query: string): KanjiEntry[] {
