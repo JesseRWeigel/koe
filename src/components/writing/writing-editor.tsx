@@ -54,7 +54,9 @@ export function WritingEditor({ onCorrection }: WritingEditorProps) {
   const writingInput = useRef<HTMLTextAreaElement>(null);
   const { language: langCode, setLanguage: setContextLanguage } = useLanguage();
   const language = codeToLanguage(langCode);
-  const [level, setLevel] = useState<Level>(langCode === "ja" ? "N5" : "A1");
+  const [levelChoice, setLevelChoice] = useState<{ language: Language; value: Level } | null>(null);
+  // Hydration and the sidebar can change the shared language without using this editor’s selector.
+  const level = levelChoice?.language === language ? levelChoice.value : LEVELS[language][0].value;
   const [loading, setLoading] = useState(false);
   const [correction, setCorrection] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -65,7 +67,7 @@ export function WritingEditor({ onCorrection }: WritingEditorProps) {
     setContextLanguage(languageToCode(lang));
     setSelectedPrompt(null);
     // Reset level to first available for the new language
-    setLevel(LEVELS[lang][0].value);
+    setLevelChoice(null);
   }
 
   function applyPromptSuggestion(prompt: string) {
@@ -155,7 +157,7 @@ export function WritingEditor({ onCorrection }: WritingEditorProps) {
         </div>
         <div className="space-y-2">
           <label className="text-sm font-medium leading-none">Level</label>
-          <Select value={level} onValueChange={(v) => v && setLevel(v as Level)}>
+          <Select value={level} onValueChange={(v) => v && setLevelChoice({ language, value: v as Level })}>
             <SelectTrigger>
               <SelectValue />
             </SelectTrigger>
