@@ -226,6 +226,23 @@ describe("Vocabulary Store", () => {
       expect(results[0].word).toBe("飲む");
     });
 
+    test("matches Japanese readings across kana scripts, width, and composition", () => {
+      const school = addWord({ ...sampleWord, word: "学校", reading: "がっこう", meaning: "school" });
+      const glass = addWord({ ...sampleWord, word: "ｶﾞﾗｽ", reading: null, meaning: "glass" });
+      for (const query of ["がっこう", "ガッコウ", "ｶﾞｯｺｳ", "か\u3099っこう"]) {
+        expect(searchWords(query, "ja").map((entry) => entry.id)).toEqual([school.id]);
+      }
+      expect(searchWords("がらす", "ja").map((entry) => entry.id)).toEqual([glass.id]);
+    });
+
+    test("folds full-width gloss queries for Japanese only", () => {
+      const school = addWord({ ...sampleWord, word: "学校", reading: "がっこう", meaning: "school" });
+      addWord({ ...sampleWord, word: "escuela", reading: null, meaning: "school", languageCode: "es" });
+      addWord({ ...sampleWord, word: "escola", reading: null, meaning: "school", languageCode: "pt-BR" });
+      expect(searchWords("ＳＣＨＯＯＬ").map((entry) => entry.id)).toEqual([school.id]);
+      expect(searchWords("SCHOOL").map((entry) => entry.languageCode)).toEqual(["ja", "es", "pt-BR"]);
+    });
+
     test("search is case-insensitive", () => {
       const results = searchWords("DRINK");
       expect(results).toHaveLength(1);
