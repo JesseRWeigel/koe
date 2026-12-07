@@ -1,6 +1,7 @@
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, expect, it, vi } from "vitest";
-import { LanguageProvider } from "@/lib/context/language-context";
+import { LanguageProvider, useLanguage } from "@/lib/context/language-context";
+import userEvent from "@testing-library/user-event";
 import { WritingEditor } from "./writing-editor";
 
 afterEach(() => {
@@ -74,3 +75,32 @@ it.each([["es", "Spanish"], ["pt-BR", "Portuguese"]])(
     expect(prompt).not.toHaveAttribute("aria-pressed");
   },
 );
+
+function SwitchToJapanese() {
+  const { setLanguage } = useLanguage();
+  return <button onClick={() => setLanguage("ja")}>Use Japanese in sidebar</button>;
+}
+
+it("uses JLPT when switching to Japanese from a previously selected CEFR writing level", async () => {
+  localStorage.setItem("koe-language", "es");
+  const fetchWriting = vi.fn().mockResolvedValue({ ok: false });
+  vi.stubGlobal("fetch", fetchWriting);
+  const user = userEvent.setup();
+
+  render(<LanguageProvider><SwitchToJapanese /><WritingEditor onCorrection={vi.fn()} /></LanguageProvider>);
+
+  const level = screen.getAllByRole("combobox")[1];
+  await user.click(level);
+  await user.click(await screen.findByRole("option", { name: "B2 (Upper Intermediate)" }));
+  await user.click(screen.getByRole("button", { name: "Use Japanese in sidebar" }));
+  await user.type(screen.getByRole("textbox", { name: "Write in Japanese" }), "日本語を書きました。");
+  await user.click(screen.getByRole("button", { name: "Check My Writing" }));
+
+  expect(fetchWriting).toHaveBeenCalledOnce();
+  expect(JSON.parse(fetchWriting.mock.calls[0][1].body)).toEqual({
+    text: "日本語を書きました。",
+    language: "ja",
+    level: "N5",
+  });
+  expect(level).toHaveTextContent(/^N5/);
+});
