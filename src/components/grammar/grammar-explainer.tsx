@@ -68,6 +68,10 @@ export function GrammarExplainer({ onExplanation }: GrammarExplainerProps) {
         setExplanation(fullText);
       }
 
+      if (language === "ja" && !fullText.trim()) {
+        throw new Error("Empty grammar explanation");
+      }
+
       onExplanation({
         id: crypto.randomUUID(),
         text: text.trim(),
@@ -76,6 +80,7 @@ export function GrammarExplainer({ onExplanation }: GrammarExplainerProps) {
         createdAt: new Date(),
       });
     } catch {
+      if (language === "ja") setExplanation(null);
       setError("Failed to generate explanation. Please try again.");
     } finally {
       setLoading(false);
@@ -149,7 +154,7 @@ export function GrammarExplainer({ onExplanation }: GrammarExplainerProps) {
       </Button>
 
       {error && (
-        <div className="rounded-lg border border-destructive/50 bg-destructive/10 p-4 text-sm text-destructive">
+        <div role={language === "ja" ? "alert" : undefined} className="rounded-lg border border-destructive/50 bg-destructive/10 p-4 text-sm text-destructive">
           {error}
         </div>
       )}
