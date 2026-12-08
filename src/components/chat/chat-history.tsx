@@ -14,15 +14,17 @@ import { HistoryIcon, TrashIcon, ArrowLeftIcon } from "lucide-react";
 import {
   getConversations,
   getConversation,
+  getStoredConversationLanguage,
   deleteConversation,
   type Conversation,
 } from "@/lib/chat/history";
 
 interface ChatHistoryProps {
+  disabled?: boolean;
   onLoadConversation: (conv: Conversation) => void;
 }
 
-export function ChatHistory({ onLoadConversation }: ChatHistoryProps) {
+export function ChatHistory({ disabled, onLoadConversation }: ChatHistoryProps) {
   const [conversations, setConversations] = useState<Conversation[]>([]);
   const [viewing, setViewing] = useState<Conversation | null>(null);
   const [open, setOpen] = useState(false);
@@ -59,11 +61,13 @@ export function ChatHistory({ onLoadConversation }: ChatHistoryProps) {
     if (conv) setViewing(conv);
   }, []);
 
+  const canLoad = Boolean(viewing && getStoredConversationLanguage(viewing.language));
+
   return (
     <Sheet open={open} onOpenChange={setOpen}>
       <SheetTrigger
         render={
-          <Button variant="ghost" size="icon-sm" aria-label="Chat history" />
+          <Button disabled={disabled} variant="ghost" size="icon-sm" aria-label="Chat history" />
         }
       >
         <HistoryIcon className="h-4 w-4" />
@@ -100,10 +104,16 @@ export function ChatHistory({ onLoadConversation }: ChatHistoryProps) {
                 variant="outline"
                 size="sm"
                 className="w-full"
+                disabled={disabled || !canLoad}
                 onClick={() => handleLoad(viewing)}
               >
                 Load this conversation
               </Button>
+              {!canLoad && (
+                <p className="text-muted-foreground text-sm">
+                  This conversation uses a language Koe no longer recognizes.
+                </p>
+              )}
               {viewing.messages.map((msg, i) => (
                 <div
                   key={i}
