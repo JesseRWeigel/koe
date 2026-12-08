@@ -191,3 +191,39 @@ it("can choose a different topic after an interrupted Japanese passage", async (
     body: JSON.stringify({ language: "ja", level: "N5", topic: "Travel" }),
   }));
 });
+
+it.each([
+  ["an invalid byte", Uint8Array.of(0xff)],
+  ["a truncated Japanese character", Uint8Array.of(0xe7, 0x8c)],
+])("discards a Japanese stream ending with %s and retries without losing valid split characters", async (_, invalid) => {
+  localStorage.setItem("koe-language", "ja");
+  const bytes = new TextEncoder().encode("近所の公園\n猫が公園にいます。");
+  const fetchMock = vi.fn()
+    .mockImplementationOnce(async () => new Response(new ReadableStream({
+      start(controller) {
+        controller.enqueue(bytes);
+        controller.enqueue(invalid);
+        controller.close();
+      },
+    })))
+    .mockImplementationOnce(async () => new Response(new ReadableStream({
+      start(controller) {
+        controller.enqueue(bytes.slice(0, 1));
+        controller.enqueue(bytes.slice(1));
+        controller.close();
+      },
+    })));
+  vi.stubGlobal("fetch", fetchMock);
+  render(<LanguageProvider><ReadPage /></LanguageProvider>);
+
+  fireEvent.click(screen.getByRole("button", { name: "Daily Life" }));
+  expect(await screen.findByRole("alert")).toHaveTextContent("Could not read the complete passage. Please try again.");
+  expect(screen.queryByRole("article")).not.toBeInTheDocument();
+  expect(screen.queryByRole("button", { name: "公園" })).not.toBeInTheDocument();
+
+  fireEvent.click(screen.getByRole("button", { name: "Try again" }));
+  expect(await screen.findByRole("button", { name: "公園" })).toBeInTheDocument();
+  expect(screen.getByRole("article").querySelector("p")?.textContent).toBe("猫が公園にいます。");
+  expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+  expect(fetchMock).toHaveBeenCalledTimes(2);
+});

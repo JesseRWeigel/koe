@@ -47,7 +47,16 @@ export default function ReadPage() {
           throw new Error(emptyPassageMessage);
         }
         const reader = res.body.getReader();
-        const decoder = new TextDecoder();
+        const decoder = new TextDecoder("utf-8", { fatal: true });
+        function decode(bytes?: Uint8Array) {
+          try {
+            return decoder.decode(bytes, { stream: bytes !== undefined });
+          } catch {
+            // Do not offer vocabulary capture from malformed or truncated text.
+            void reader.cancel().catch(() => {});
+            throw new Error("Could not read the complete passage. Please try again.");
+          }
+        }
         let content = "";
         let hasText = false;
 
@@ -55,12 +64,12 @@ export default function ReadPage() {
           while (true) {
             const { done, value } = await reader.read();
             if (done) break;
-            const chunk = decoder.decode(value, { stream: true });
+            const chunk = decode(value);
             content += chunk;
             hasText ||= chunk.trim().length > 0;
             if (hasText && chunk) setPassage({ content, language });
           }
-          const tail = decoder.decode();
+          const tail = decode();
           if (!hasText && !tail.trim()) throw new Error(emptyPassageMessage);
           if (tail) setPassage({ content: content + tail, language });
         } finally {
