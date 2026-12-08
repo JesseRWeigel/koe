@@ -1,3 +1,4 @@
+import { LANGUAGE_LIST, type Language } from "@/lib/languages";
 import {
   loadConversationHistory,
   saveConversationHistory,
@@ -10,6 +11,10 @@ export interface Conversation {
   level: string;
   startedAt: Date;
   messages: { role: "user" | "assistant"; text: string }[];
+}
+
+export function getStoredConversationLanguage(value: string): Language | undefined {
+  return LANGUAGE_LIST.find(({ name }) => name === value)?.name;
 }
 
 function readAll(): StoredConversation[] {

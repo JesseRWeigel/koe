@@ -7,8 +7,9 @@ import type { UIMessage } from "ai";
 import { ChatHeader } from "@/components/chat/chat-header";
 import { ChatMessages } from "@/components/chat/chat-messages";
 import { ChatInput } from "@/components/chat/chat-input";
-import type { Language, Level } from "@/lib/ai/system-prompts";
+import { LEVELS, type Language, type Level } from "@/lib/ai/system-prompts";
 import {
+  getStoredConversationLanguage,
   saveConversation,
   type Conversation,
 } from "@/lib/chat/history";
@@ -27,8 +28,14 @@ function extractText(message: UIMessage): string {
 
 export default function ChatPage() {
   const { language: langCode, setLanguage: setLangCode } = useLanguage();
-  const language = codeToLanguage(langCode);
-  const [level, setLevel] = useState<Level>(langCode === "ja" ? "N5" : "A1");
+  // The sidebar sets the default for a new chat, not the language of an
+  // existing transcript. Keep the current chat's header, request and history aligned.
+  const [conversationLanguage, setConversationLanguage] = useState<Language | null>(null);
+  const preferredLanguage = codeToLanguage(langCode);
+  const language = conversationLanguage ?? preferredLanguage;
+  const [selectedLevel, setLevel] = useState<Level | null>(null);
+  const levels = LEVELS[language];
+  const level = levels.find(({ value }) => value === selectedLevel)?.value ?? levels[0].value;
   const [scenario, setScenario] = useState("free");
   const [conversationId, setConversationId] = useState(() => crypto.randomUUID());
   const [conversationStartedAt, setConversationStartedAt] = useState(() => new Date());
@@ -104,11 +111,8 @@ export default function ChatPage() {
   const handleLanguageChange = useCallback(
     (newLanguage: Language) => {
       setLangCode(languageToCode(newLanguage));
-      if (newLanguage === "japanese") {
-        setLevel("N5");
-      } else {
-        setLevel("A1");
-      }
+      setConversationLanguage(null);
+      setLevel(null);
       startNewConversation();
     },
     [startNewConversation, setLangCode]
@@ -116,6 +120,9 @@ export default function ChatPage() {
 
   const handleLoadConversation = useCallback(
     (conv: Conversation) => {
+      const storedLanguage = getStoredConversationLanguage(conv.language);
+      if (!storedLanguage) return;
+
       // Save current conversation before loading another
       if (messagesRef.current.length > 0) {
         saveConversation({
@@ -134,7 +141,8 @@ export default function ChatPage() {
 
       setConversationId(conv.id);
       setConversationStartedAt(conv.startedAt);
-      setLangCode(languageToCode(conv.language as Language));
+      setLangCode(languageToCode(storedLanguage));
+      setConversationLanguage(storedLanguage);
       setLevel(conv.level as Level);
       setMessages(
         conv.messages.map((m, i) => ({
@@ -152,16 +160,17 @@ export default function ChatPage() {
 
   const handleSend = useCallback(
     (text: string) => {
+      setConversationLanguage(language);
       if (!hasRecordedConversation.current) {
         recordConversation();
         hasRecordedConversation.current = true;
       }
       sendMessage({ text });
     },
-    [sendMessage]
+    [language, sendMessage]
   );
 
-  const isDisabled = status === "streaming" || status === "submitted";
+  const isReplyPending = status === "streaming" || status === "submitted";
 
   return (
     <div className="flex h-full flex-col">
@@ -169,13 +178,19 @@ export default function ChatPage() {
         language={language}
         level={level}
         scenario={scenario}
+        isReplyPending={isReplyPending}
         onLanguageChange={handleLanguageChange}
         onLevelChange={setLevel}
         onScenarioChange={setScenario}
         onLoadConversation={handleLoadConversation}
       />
+      {language !== preferredLanguage && (
+        <p className="text-muted-foreground px-4 py-2 text-sm">
+          Use the conversation language menu to start a new chat in your preferred language.
+        </p>
+      )}
       <ChatMessages messages={messages} status={status} />
-      <ChatInput onSend={handleSend} disabled={isDisabled} />
+      <ChatInput onSend={handleSend} disabled={isReplyPending} />
     </div>
   );
 }

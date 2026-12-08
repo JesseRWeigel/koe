@@ -24,6 +24,7 @@ interface ChatHeaderProps {
   language: Language;
   level: Level;
   scenario: string;
+  isReplyPending: boolean;
   onLanguageChange: (language: Language) => void;
   onLevelChange: (level: Level) => void;
   onScenarioChange: (scenario: string) => void;
@@ -34,6 +35,7 @@ export function ChatHeader({
   language,
   level,
   scenario,
+  isReplyPending,
   onLanguageChange,
   onLevelChange,
   onScenarioChange,
@@ -47,9 +49,9 @@ export function ChatHeader({
       <Separator orientation="vertical" className="mr-2 h-4" />
       <h1 className="text-lg font-semibold">Conversation Practice</h1>
       <div className="ml-auto flex items-center gap-2">
-        <ChatHistory onLoadConversation={onLoadConversation} />
-        <Select value={language} onValueChange={(val: string | null) => { if (val) onLanguageChange(val as Language); }}>
-          <SelectTrigger size="sm">
+        <ChatHistory onLoadConversation={onLoadConversation} disabled={isReplyPending} />
+        <Select disabled={isReplyPending} value={language} onValueChange={(val: string | null) => { if (val) onLanguageChange(val as Language); }}>
+          <SelectTrigger size="sm" aria-label="Conversation language">
             <SelectValue />
           </SelectTrigger>
           <SelectContent>
@@ -60,7 +62,7 @@ export function ChatHeader({
             ))}
           </SelectContent>
         </Select>
-        <Select value={level} onValueChange={(val: string | null) => { if (val) onLevelChange(val as Level); }}>
+        <Select disabled={isReplyPending} value={level} onValueChange={(val: string | null) => { if (val) onLevelChange(val as Level); }}>
           <SelectTrigger size="sm">
             <SelectValue />
           </SelectTrigger>
@@ -72,7 +74,7 @@ export function ChatHeader({
             ))}
           </SelectContent>
         </Select>
-        <Select value={scenario} onValueChange={(val: string | null) => { if (val) onScenarioChange(val); }}>
+        <Select disabled={isReplyPending} value={scenario} onValueChange={(val: string | null) => { if (val) onScenarioChange(val); }}>
           <SelectTrigger size="sm">
             <SelectValue />
           </SelectTrigger>
