@@ -1,6 +1,6 @@
 "use client";
 
-import { Pencil, Trash2 } from "lucide-react";
+import { Trash2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import {
   Card,
@@ -10,11 +10,12 @@ import {
   CardAction,
 } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
+import { EditWordDialog } from "./edit-word-dialog";
 import type { VocabularyItem } from "@/lib/vocabulary/store";
 
 interface WordCardProps {
   item: VocabularyItem;
-  onEdit: (item: VocabularyItem) => void;
+  onEdit?: () => void;
   onDelete: (id: string) => void;
 }
 
@@ -32,14 +33,9 @@ export function WordCard({ item, onEdit, onDelete }: WordCardProps) {
         </CardTitle>
         <CardAction>
           <div className="flex gap-1">
-            <Button
-              variant="ghost"
-              size="icon-xs"
-              onClick={() => onEdit(item)}
-              aria-label="Edit word"
-            >
-              <Pencil />
-            </Button>
+            {item.languageCode === "ja" && onEdit && (
+              <EditWordDialog item={item} onSaved={onEdit} />
+            )}
             <Button
               variant="ghost"
               size="icon-xs"
