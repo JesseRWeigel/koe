@@ -74,7 +74,7 @@ export function ShadowingPlayer({
     };
   }, [cancelActivity]);
 
-  const handleListen = useCallback(async () => {
+  const handleListen = useCallback(async (rate = 0.8) => {
     const request = ++activity.current;
     playback.current?.pause();
     setSpeechError(null);
@@ -85,7 +85,7 @@ export function ShadowingPlayer({
     if (request !== activity.current) return;
 
     try {
-      await speak(sentence, { lang: language, rate: 0.8 });
+      await speak(sentence, { lang: language, rate });
     } catch (error) {
       if (request === activity.current) setSpeechError(speechErrorMessage(error, language));
     }
@@ -126,13 +126,13 @@ export function ShadowingPlayer({
     void stopRecording();
   }, []);
 
-  const handlePlayOriginal = useCallback(async () => {
+  const handlePlayOriginal = useCallback(async (rate = 0.8) => {
     const request = ++activity.current;
     setSpeechError(null);
     playback.current?.pause();
     playback.current = null;
     try {
-      await speak(sentence, { lang: language, rate: 0.8 });
+      await speak(sentence, { lang: language, rate });
     } catch (error) {
       if (request === activity.current) setSpeechError(speechErrorMessage(error, language));
     }
@@ -177,9 +177,9 @@ export function ShadowingPlayer({
       <CardContent>
         <div className="flex flex-col items-center gap-4">
           {/* Step 1: Listen */}
-          <div className="flex gap-2">
+          <div className="flex flex-wrap justify-center gap-2">
             <Button
-              onClick={handleListen}
+              onClick={() => void handleListen()}
               disabled={busyRecording || phase === "listen" || voiceState !== "ready"}
               variant={phase === "listen" ? "default" : "outline"}
               size="lg"
@@ -195,6 +195,16 @@ export function ShadowingPlayer({
                   ? "Playing..."
                   : "1. Listen"}
             </Button>
+            {language === "ja" && (
+              <Button
+                onClick={() => void handleListen(1)}
+                disabled={busyRecording || phase === "listen" || voiceState !== "ready"}
+                variant="outline"
+                size="lg"
+              >
+                Listen at normal speed
+              </Button>
+            )}
           </div>
 
           {voiceState === "unsupported" && (
@@ -240,11 +250,16 @@ export function ShadowingPlayer({
               <p className="text-muted-foreground text-center text-sm font-medium">
                 3. Compare
               </p>
-              <div className="flex justify-center gap-3">
-                <Button onClick={handlePlayOriginal} disabled={voiceState !== "ready"} variant="outline">
+              <div className="flex flex-wrap justify-center gap-3">
+                <Button onClick={() => void handlePlayOriginal()} disabled={voiceState !== "ready"} variant="outline">
                   <PlayIcon className="mr-2 h-4 w-4" />
                   Original
                 </Button>
+                {language === "ja" && (
+                  <Button onClick={() => void handlePlayOriginal(1)} disabled={voiceState !== "ready"} variant="outline">
+                    Original at normal speed
+                  </Button>
+                )}
                 <Button onClick={handlePlayRecording} variant="outline">
                   <PlayIcon className="mr-2 h-4 w-4" />
                   Your Recording

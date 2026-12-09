@@ -75,3 +75,50 @@ it("shows a Japanese voice failure and clears it when playback is retried", asyn
   expect(screen.queryByRole("alert")).not.toBeInTheDocument();
   expect(tts.speak).toHaveBeenLastCalledWith("おはよう", { lang: "ja", rate: 0.8 });
 });
+
+it("plays the same Japanese sentence at practice and normal speed without changing the default", async () => {
+  render(sentence("おはよう"));
+  const normal = await screen.findByRole("button", { name: "Listen at normal speed" });
+  const listen = screen.getByRole("button", { name: "1. Listen" });
+  await act(async () => fireEvent.click(listen));
+  await act(async () => fireEvent.click(normal));
+  await act(async () => fireEvent.click(listen));
+  expect(tts.speak.mock.calls).toEqual([
+    ["おはよう", { lang: "ja", rate: 0.8 }],
+    ["おはよう", { lang: "ja", rate: 1 }],
+    ["おはよう", { lang: "ja", rate: 0.8 }],
+  ]);
+});
+
+it("offers normal-speed original playback alongside the Japanese recording", async () => {
+  render(sentence("おはよう"));
+  const finish = await stopWithDeferredClip();
+  await act(async () => finish("blob:recording"));
+  await act(async () => fireEvent.click(screen.getByRole("button", { name: "Original at normal speed" })));
+  expect(tts.speak).toHaveBeenLastCalledWith("おはよう", { lang: "ja", rate: 1 });
+  expect(screen.getByRole("button", { name: "Your Recording" })).toBeEnabled();
+  await act(async () => fireEvent.click(screen.getByRole("button", { name: "Original" })));
+  expect(tts.speak).toHaveBeenLastCalledWith("おはよう", { lang: "ja", rate: 0.8 });
+});
+
+it.each(["es", "pt-BR", "fr"] as const)("leaves %s Shadowing playback unchanged", async (language) => {
+  render(<ShadowingPlayer language={language} sentence="Hola" meaning="Hello" />);
+  expect(screen.queryByRole("button", { name: /normal speed/i })).not.toBeInTheDocument();
+  const listen = await screen.findByRole("button", { name: "1. Listen" });
+  await act(async () => fireEvent.click(listen));
+  expect(tts.speak).toHaveBeenLastCalledWith("Hola", { lang: language, rate: 0.8 });
+});
+
+it("cancels normal-speed playback on Start Over and ignores the old speech result", async () => {
+  let reject!: (error: Error) => void;
+  tts.speak.mockReturnValueOnce(new Promise((_, fail) => { reject = fail; }));
+  render(sentence("おはよう"));
+  const normal = await screen.findByRole("button", { name: "Listen at normal speed" });
+  await act(async () => fireEvent.click(normal));
+  expect(normal).toBeDisabled();
+  fireEvent.click(screen.getByRole("button", { name: "Start Over" }));
+  expect(tts.stop).toHaveBeenCalledTimes(1);
+  await act(async () => reject(new Error("old utterance")));
+  expect(normal).toBeEnabled();
+  expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+});
