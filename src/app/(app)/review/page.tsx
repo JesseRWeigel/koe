@@ -47,7 +47,7 @@ type PageState =
   | { kind: "loading" }
   | { kind: "empty" }
   | { kind: "caught-up"; totalCount: number }
-  | { kind: "reviewing"; session: ReviewSession; revealed: boolean };
+  | { kind: "reviewing"; session: ReviewSession; revealed: boolean; saveFailed?: boolean };
 
 export default function ReviewPage() {
   const router = useRouter();
@@ -96,8 +96,11 @@ export default function ReviewPage() {
     // A rating belongs to the revealed card, even if more inputs arrive
     // before React commits the next card. Persist outside React's updater.
     const result = submitRating(state.session, rating);
+    if (!updateSrsCardState(currentCard.id, result.updatedCard)) {
+      setState({ ...state, saveFailed: true });
+      return;
+    }
     ratedSessions.current.add(state.session);
-    updateSrsCardState(currentCard.id, result.updatedCard);
     setState({ kind: "reviewing", session: result.session, revealed: false });
   }, [state]);
 
@@ -161,6 +164,11 @@ export default function ReviewPage() {
                   onReveal={handleReveal}
                   revealed={state.revealed}
                 />
+                {state.saveFailed && (
+                  <p role="alert" className="text-sm text-destructive">
+                    Could not save your rating. Try again by choosing a rating.
+                  </p>
+                )}
                 <RatingBar
                   card={getCurrentCard(state.session)!.srsCard}
                   onRate={handleRate}

@@ -48,3 +48,23 @@ it("persists a Japanese review rating exactly once under Strict Mode", () => {
   expect(Object.keys(loadSrsState())).toEqual([park]);
   expect(screen.getByRole("button", { name: "Reveal answer for 朝" })).toBeInTheDocument();
 });
+
+it("keeps the revealed Japanese card and allows retry when a review rating cannot be saved", () => {
+  const [park, morning] = startJapaneseReview();
+  const setItem = vi.spyOn(Storage.prototype, "setItem").mockImplementationOnce(() => {
+    throw new DOMException("Quota exceeded", "QuotaExceededError");
+  });
+
+  fireEvent.keyDown(document.body, { key: "3" });
+  expect(screen.getByRole("alert")).toHaveTextContent(/could not save.*try again/i);
+  expect(screen.getByRole("button", { name: "Reveal answer for 公園" })).toHaveAttribute("aria-expanded", "true");
+  expect(Object.keys(loadSrsState())).toEqual([]);
+
+  fireEvent.keyDown(document.body, { key: "3" });
+  expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+  expect(Object.keys(loadSrsState())).toEqual([park]);
+  expect(loadSrsState()[park].reps).toBe(1);
+  expect(loadSrsState()[morning]).toBeUndefined();
+  expect(screen.getByRole("button", { name: "Reveal answer for 朝" })).toHaveAttribute("aria-expanded", "false");
+  expect(setItem.mock.calls.filter(([key]) => key === SRS_STORAGE_KEY)).toHaveLength(2);
+});
