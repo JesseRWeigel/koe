@@ -77,6 +77,7 @@ export function ShadowingPlayer({
   const handleListen = useCallback(async (rate = 0.8) => {
     const request = ++activity.current;
     playback.current?.pause();
+    playback.current = null;
     setSpeechError(null);
     setPhase("listen");
 
@@ -141,6 +142,7 @@ export function ShadowingPlayer({
   const handlePlayRecording = useCallback(() => {
     if (recordingUrl) {
       activity.current++;
+      setRecordingError(null);
       stopTTS();
       playback.current?.pause();
       const audio = new Audio(recordingUrl);
