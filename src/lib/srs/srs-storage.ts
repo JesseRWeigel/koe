@@ -33,11 +33,12 @@ export function loadSrsState(): SrsStateMap {
 /**
  * Save all SRS card states to localStorage.
  */
-export function saveSrsState(state: SrsStateMap): void {
+export function saveSrsState(state: SrsStateMap): boolean {
   try {
     localStorage.setItem(SRS_STORAGE_KEY, JSON.stringify(state));
+    return true;
   } catch {
-    // localStorage may be unavailable
+    return false;
   }
 }
 
@@ -53,10 +54,10 @@ export function getSrsCardState(vocabId: string): Card {
 /**
  * Update and persist the SRS card state for a specific vocabulary item.
  */
-export function updateSrsCardState(vocabId: string, card: Card): void {
+export function updateSrsCardState(vocabId: string, card: Card): boolean {
   const state = loadSrsState();
   state[vocabId] = card;
-  saveSrsState(state);
+  return saveSrsState(state);
 }
 
 /**
