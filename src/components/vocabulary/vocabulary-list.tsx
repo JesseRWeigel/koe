@@ -8,7 +8,7 @@ import { WordCard } from "./word-card";
 import { AddWordDialog } from "./add-word-dialog";
 import { ImportDialog } from "./import-dialog";
 import {
-  addWord,
+  addVocabularyItems,
   getWords,
   deleteWord,
   searchWords,
@@ -33,10 +33,9 @@ export function VocabularyList() {
   useEffect(() => {
     const seedWords = getSeedVocabulary(activeLanguage);
     if (seedWords.length > 0 && getWords(activeLanguage).length === 0) {
-      for (const item of seedWords) {
-        addWord(item);
+      if (addVocabularyItems(seedWords, activeLanguage)) {
+        setRevision((r) => r + 1);
       }
-      setRevision((r) => r + 1);
     }
   }, [activeLanguage]);
 
@@ -58,15 +57,13 @@ export function VocabularyList() {
   }, [query, languageFilter, revision]);
 
   const handleAdd = (item: NewVocabularyItem) => {
-    addWord(item);
-    setRevision((r) => r + 1);
+    return handleImport([item]);
   };
 
   const handleImport = (items: NewVocabularyItem[]) => {
-    for (const item of items) {
-      addWord(item);
-    }
+    if (!addVocabularyItems(items)) return false;
     setRevision((r) => r + 1);
+    return true;
   };
 
   const handleDelete = (id: string) => {

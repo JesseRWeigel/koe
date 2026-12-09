@@ -45,7 +45,7 @@ const FIELD_OPTIONS = [
 ] as const;
 
 interface ImportDialogProps {
-  onImport: (items: NewVocabularyItem[]) => void;
+  onImport: (items: NewVocabularyItem[]) => boolean;
   defaultLanguage?: LanguageCode;
 }
 
@@ -61,12 +61,14 @@ export function ImportDialog({
   );
   const [importedCount, setImportedCount] = useState<number | null>(null);
   const [fileName, setFileName] = useState<string>("");
+  const [saveFailed, setSaveFailed] = useState(false);
 
   const resetState = useCallback(() => {
     setCards([]);
     setColumnMappings([]);
     setLanguageCode(defaultLanguage);
     setImportedCount(null);
+    setSaveFailed(false);
     setFileName("");
   }, [defaultLanguage]);
 
@@ -75,6 +77,7 @@ export function ImportDialog({
     if (!file) return;
 
     setImportedCount(null);
+    setSaveFailed(false);
     setFileName(file.name);
 
     const reader = new FileReader();
@@ -128,7 +131,11 @@ export function ImportDialog({
     if (!mapping) return;
 
     const items = mapToVocabulary(cards, mapping, languageCode);
-    onImport(items);
+    if (!onImport(items)) {
+      setSaveFailed(true);
+      return;
+    }
+    setSaveFailed(false);
     setImportedCount(items.length);
   };
 
@@ -267,6 +274,10 @@ export function ImportDialog({
               </div>
             </div>
           )}
+
+          {saveFailed && <p role="alert" className="text-sm text-destructive">
+            Could not save these words. Try again.
+          </p>}
 
           {/* Success message */}
           {importedCount !== null && (

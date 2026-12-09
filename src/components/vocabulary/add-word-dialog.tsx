@@ -38,7 +38,7 @@ const PARTS_OF_SPEECH = [
 ] as const;
 
 interface AddWordDialogProps {
-  onAdd: (item: NewVocabularyItem) => void;
+  onAdd: (item: NewVocabularyItem) => boolean;
   defaultLanguage?: LanguageCode;
 }
 
@@ -55,6 +55,7 @@ export function AddWordDialog({
     defaultLanguage
   );
   const [tagsInput, setTagsInput] = useState("");
+  const [saveFailed, setSaveFailed] = useState(false);
 
   const resetForm = useCallback(() => {
     setWord("");
@@ -74,7 +75,7 @@ export function AddWordDialog({
       .map((t) => t.trim())
       .filter(Boolean);
 
-    onAdd({
+    const saved = onAdd({
       word: word.trim(),
       reading: languageCode === "ja" && reading.trim() ? reading.trim() : null,
       meaning: meaning.trim(),
@@ -84,12 +85,20 @@ export function AddWordDialog({
       tags,
     });
 
+    if (!saved) {
+      setSaveFailed(true);
+      return;
+    }
     resetForm();
+    setSaveFailed(false);
     setOpen(false);
   };
 
   return (
-    <Dialog open={open} onOpenChange={setOpen}>
+    <Dialog open={open} onOpenChange={(nextOpen) => {
+      setOpen(nextOpen);
+      if (!nextOpen) setSaveFailed(false);
+    }}>
       <DialogTrigger
         render={
           <Button>
@@ -190,6 +199,9 @@ export function AddWordDialog({
               />
             </div>
           </div>
+          {saveFailed && <p role="alert" className="pb-3 text-sm text-destructive">
+            Could not save this word. Try again.
+          </p>}
           <DialogFooter>
             <Button type="submit">Add Word</Button>
           </DialogFooter>
