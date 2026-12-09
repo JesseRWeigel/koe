@@ -5,7 +5,7 @@ import { SidebarTrigger } from "@/components/ui/sidebar";
 import { Separator } from "@/components/ui/separator";
 import { Button } from "@/components/ui/button";
 import { ShadowingPlayer } from "@/components/shadowing/shadowing-player";
-import { SkipForwardIcon } from "lucide-react";
+import { SkipBackIcon, SkipForwardIcon } from "lucide-react";
 import { type LanguageCode, LANGUAGE_LIST } from "@/lib/languages";
 import { useLanguage } from "@/lib/context/language-context";
 
@@ -69,6 +69,10 @@ export default function ShadowingPage() {
     setCurrentIndex((i) => (i + 1) % sentences.length);
   }
 
+  function handlePrevious() {
+    setCurrentIndex((i) => Math.max(0, i - 1));
+  }
+
   function handleLanguageChange(lang: LanguageCode) {
     setContextLanguage(lang);
     setCurrentIndex(0);
@@ -110,10 +114,18 @@ export default function ShadowingPage() {
           language={language}
         />
 
-        <Button onClick={handleNext} variant="outline">
-          <SkipForwardIcon className="mr-2 h-4 w-4" />
-          Next Sentence
-        </Button>
+        <div className="flex flex-wrap justify-center gap-2">
+          {language === "ja" && (
+            <Button onClick={handlePrevious} variant="outline" disabled={currentIndex === 0}>
+              <SkipBackIcon className="mr-2 h-4 w-4" />
+              Previous Sentence
+            </Button>
+          )}
+          <Button onClick={handleNext} variant="outline">
+            <SkipForwardIcon className="mr-2 h-4 w-4" />
+            Next Sentence
+          </Button>
+        </div>
       </main>
     </>
   );
