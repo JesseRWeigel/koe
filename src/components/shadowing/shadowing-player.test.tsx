@@ -122,3 +122,50 @@ it("cancels normal-speed playback on Start Over and ignores the old speech resul
   expect(normal).toBeEnabled();
   expect(screen.queryByRole("alert")).not.toBeInTheDocument();
 });
+
+it("clears a failed Japanese recording playback message when the same clip plays on retry", async () => {
+  const play = vi.fn<() => Promise<void>>()
+    .mockRejectedValueOnce(new Error("Audio playback blocked"))
+    .mockResolvedValueOnce(undefined);
+  const pause = vi.fn();
+  const AudioMock = vi.fn(function () { return { play, pause }; });
+  vi.stubGlobal("Audio", AudioMock);
+
+  try {
+    render(sentence("おはよう"));
+    const finish = await stopWithDeferredClip();
+    await act(async () => finish("blob:recording"));
+    const recording = screen.getByRole("button", { name: "Your Recording" });
+    fireEvent.click(recording);
+    expect(await screen.findByRole("alert")).toHaveTextContent("Could not play your recording.");
+    await act(async () => fireEvent.click(recording));
+    expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+    expect(AudioMock.mock.calls).toEqual([["blob:recording"], ["blob:recording"]]);
+    expect(play).toHaveBeenCalledTimes(2);
+    expect(recording).toBeEnabled();
+  } finally {
+    vi.unstubAllGlobals();
+  }
+});
+
+it("ignores a superseded Japanese recording error after switching to normal-speed listening", async () => {
+  let fail!: (error: Error) => void;
+  const play = vi.fn(() => new Promise<void>((_, reject) => { fail = reject; }));
+  const pause = vi.fn();
+  vi.stubGlobal("Audio", vi.fn(function () { return { play, pause }; }));
+
+  try {
+    render(sentence("おはよう"));
+    const finish = await stopWithDeferredClip();
+    await act(async () => finish("blob:recording"));
+    fireEvent.click(screen.getByRole("button", { name: "Your Recording" }));
+    await act(async () => fireEvent.click(screen.getByRole("button", { name: "Listen at normal speed" })));
+    expect(tts.speak).toHaveBeenLastCalledWith("おはよう", { lang: "ja", rate: 1 });
+    expect(pause).toHaveBeenCalledTimes(1);
+    await act(async () => fail(new Error("Interrupted by other playback")));
+    expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Your Recording" })).toBeEnabled();
+  } finally {
+    vi.unstubAllGlobals();
+  }
+});
