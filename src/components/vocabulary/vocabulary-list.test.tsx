@@ -129,3 +129,67 @@ it("discards an unsaved draft on cancel", async () => {
   resetStore();
   expect(getWord(item.id)).toEqual(item);
 });
+
+async function openAdd() {
+  const user = userEvent.setup();
+  render(<LanguageProvider><VocabularyList /></LanguageProvider>);
+  await user.click(screen.getByRole("button", { name: "Add Word" }));
+  const dialog = within(screen.getByRole("dialog"));
+  await user.type(dialog.getByLabelText(/Word \*/i), "走る");
+  await user.type(dialog.getByLabelText(/Meaning \*/i), "to run");
+  return { user, dialog };
+}
+
+it("keeps a newer vocabulary entry written by another tab when adding a Japanese word", async () => {
+  const old = seed();
+  const { user, dialog } = await openAdd();
+  const key = "koe-vocabulary";
+  const external = { ...old, id: "from-another-tab", word: "泳ぐ", meaning: "to swim" };
+  localStorage.setItem(key, JSON.stringify([old, external]));
+  await user.click(dialog.getByRole("button", { name: "Add Word" }));
+  expect(JSON.parse(localStorage.getItem(key)!).map((item: { word: string }) => item.word))
+    .toEqual(["食べる", "泳ぐ", "走る"]);
+});
+
+it("retains an unsaved Japanese Add Word draft and retries without adding duplicates", async () => {
+  seed();
+  const { user, dialog } = await openAdd();
+  const key = "koe-vocabulary";
+  const original = localStorage.getItem(key);
+  vi.spyOn(Storage.prototype, "setItem").mockImplementationOnce(() => {
+    throw new DOMException("Quota exceeded", "QuotaExceededError");
+  });
+  const save = dialog.getByRole("button", { name: "Add Word" });
+  await user.click(save);
+  expect(dialog.getByRole("alert")).toHaveTextContent(/try again/i);
+  expect(dialog.getByLabelText(/Word \*/i)).toHaveValue("走る");
+  expect(localStorage.getItem(key)).toBe(original);
+  await user.click(save);
+  expect(JSON.parse(localStorage.getItem(key)!).map((item: { word: string }) => item.word))
+    .toEqual(["食べる", "走る"]);
+});
+
+it("does not claim a Japanese Anki import succeeded after a failed write, and retries the whole batch", async () => {
+  const old = seed();
+  const key = "koe-vocabulary";
+  const user = userEvent.setup();
+  render(<LanguageProvider><VocabularyList /></LanguageProvider>);
+  await user.click(screen.getByRole("button", { name: "Import" }));
+  const dialog = within(screen.getByRole("dialog"));
+  await user.upload(dialog.getByLabelText(/choose a/i), new File(["泳ぐ\tto swim\n走る\tto run"], "vocab.tsv"));
+  const importButton = await dialog.findByRole("button", { name: "Import 2 words" });
+  const external = { ...old, id: "from-another-tab", word: "読む", meaning: "to read" };
+  const original = JSON.stringify([old, external]);
+  localStorage.setItem(key, original);
+  vi.spyOn(Storage.prototype, "setItem").mockImplementationOnce(() => {
+    throw new DOMException("Quota exceeded", "QuotaExceededError");
+  });
+  await user.click(importButton);
+  expect(dialog.getByRole("alert")).toHaveTextContent(/try again/i);
+  expect(dialog.queryByText(/successfully imported/i)).not.toBeInTheDocument();
+  expect(localStorage.getItem(key)).toBe(original);
+  await user.click(importButton);
+  expect(dialog.getByText(/successfully imported 2 words/i)).toBeVisible();
+  expect(JSON.parse(localStorage.getItem(key)!).map((item: { word: string }) => item.word))
+    .toEqual(["食べる", "読む", "泳ぐ", "走る"]);
+});

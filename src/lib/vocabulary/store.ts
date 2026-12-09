@@ -75,15 +75,43 @@ export function resetStore(): void {
   nextId = 1;
 }
 
+export function addVocabularyItems(
+  items: readonly NewVocabularyItem[],
+  seedOnlyIfEmpty?: LanguageCode
+): VocabularyItem[] | null {
+  // Import all rows together, based on the latest saved list rather than a tab's cache.
+  let current: VocabularyItem[];
+  try {
+    current = readStoredWords();
+    if (current.some((item) =>
+      typeof item.id !== "string" || typeof item.word !== "string" ||
+      !Array.isArray(item.contextSentences) || Number.isNaN(item.createdAt.getTime())
+    )) return null;
+  } catch {
+    return null;
+  }
+  if (seedOnlyIfEmpty && current.some((item) => item.languageCode === seedOnlyIfEmpty)) {
+    words = current;
+    return [];
+  }
+
+  const ids = new Set(current.map((item) => item.id));
+  const added = items.map((item) => {
+    let id = generateId();
+    while (ids.has(id)) id = generateId();
+    ids.add(id);
+    return { ...item, id, createdAt: new Date() };
+  });
+  const next = [...current, ...added];
+  if (added.length && !saveToStorage(next)) return null;
+  words = next;
+  return added;
+}
+
 export function addWord(item: NewVocabularyItem): VocabularyItem {
-  const newWord: VocabularyItem = {
-    ...item,
-    id: generateId(),
-    createdAt: new Date(),
-  };
-  words.push(newWord);
-  saveToStorage(words);
-  return newWord;
+  const added = addVocabularyItems([item]);
+  if (!added) throw new Error("Could not save vocabulary word");
+  return added[0];
 }
 
 export function saveReaderWord(
