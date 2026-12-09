@@ -1,0 +1,131 @@
+import { cleanup, render, screen, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { afterEach, beforeEach, expect, it, vi } from "vitest";
+import { LanguageProvider } from "@/lib/context/language-context";
+import { addWord, editJapaneseWord, getWord, resetStore, saveReaderWord } from "@/lib/vocabulary/store";
+import { createNewCard } from "@/lib/srs";
+import { getDueVocabCards, updateSrsCardState } from "@/lib/srs/srs-storage";
+import { VocabularyList } from "./vocabulary-list";
+
+const entry = {
+  word: "食べる",
+  reading: "たべろ",
+  meaning: "to drink",
+  partOfSpeech: "verb",
+  languageCode: "ja",
+  contextSentences: ["朝ご飯を食べる。"],
+  tags: ["food"],
+} as const;
+
+beforeEach(() => {
+  localStorage.clear();
+  resetStore();
+});
+afterEach(() => {
+  cleanup();
+  vi.restoreAllMocks();
+});
+
+function seed() {
+  return addWord({ ...entry, contextSentences: [...entry.contextSentences], tags: [...entry.tags] });
+}
+
+async function openEdit() {
+  const user = userEvent.setup();
+  render(<LanguageProvider><VocabularyList /></LanguageProvider>);
+  await user.click(screen.getByRole("button", { name: "Edit word" }));
+  return { user, dialog: within(screen.getByRole("dialog")) };
+}
+
+it("edits a Japanese word’s reading and meaning without losing its saved sentence or review schedule", async () => {
+  const item = seed();
+  const foreign = addWord({ ...item, word: "comer", languageCode: "es" });
+  updateSrsCardState(item.id, { ...createNewCard(), due: new Date("2099-01-01T00:00:00Z") });
+  const { user, dialog } = await openEdit();
+  expect(dialog.getByLabelText("Reading")).toHaveValue("たべろ");
+  await user.clear(dialog.getByLabelText("Reading"));
+  await user.type(dialog.getByLabelText("Reading"), "たべる");
+  await user.clear(dialog.getByLabelText("Meaning"));
+  await user.type(dialog.getByLabelText("Meaning"), " to eat ");
+  await user.click(dialog.getByRole("button", { name: "Save changes" }));
+
+  expect(screen.getByText("to eat")).toBeVisible();
+  resetStore();
+  const saved = getWord(item.id);
+  expect(saved).toEqual({ ...item, reading: "たべる", meaning: "to eat" });
+  expect(getWord(foreign.id)).toEqual(foreign);
+  expect(getDueVocabCards([saved!])).toEqual([]);
+});
+
+it("keeps the draft and the original word when storage rejects the save, then allows a retry", async () => {
+  const item = seed();
+  const { user, dialog } = await openEdit();
+  await user.clear(dialog.getByLabelText("Meaning"));
+  await user.type(dialog.getByLabelText("Meaning"), "to eat");
+  vi.spyOn(Storage.prototype, "setItem").mockImplementationOnce(() => {
+    throw new DOMException("Quota exceeded", "QuotaExceededError");
+  });
+  const save = dialog.getByRole("button", { name: "Save changes" });
+  await user.click(save);
+  expect(dialog.getByRole("alert")).toHaveTextContent(/try again/i);
+  expect(dialog.getByLabelText("Meaning")).toHaveValue("to eat");
+  expect(getWord(item.id)).toEqual(item);
+  await user.click(save);
+  resetStore();
+  expect(getWord(item.id)?.meaning).toBe("to eat");
+});
+
+it("keeps a sentence saved after the dialog opened", async () => {
+  const item = seed();
+  const { user, dialog } = await openEdit();
+  expect(saveReaderWord(item.word, "unused", "夕飯を食べる。", "ja")).toBe("saved");
+  await user.clear(dialog.getByLabelText("Meaning"));
+  await user.type(dialog.getByLabelText("Meaning"), "to eat");
+  await user.click(dialog.getByRole("button", { name: "Save changes" }));
+  resetStore();
+  expect(getWord(item.id)).toEqual({
+    ...item, meaning: "to eat", contextSentences: ["朝ご飯を食べる。", "夕飯を食べる。"],
+  });
+});
+
+it("does not replace a newer edit made after the dialog opened", async () => {
+  const item = seed();
+  const { user, dialog } = await openEdit();
+  expect(editJapaneseWord(item.id, item, { ...item, meaning: "to have a meal" })).toBe("saved");
+  await user.clear(dialog.getByLabelText("Meaning"));
+  await user.type(dialog.getByLabelText("Meaning"), "to eat");
+  await user.click(dialog.getByRole("button", { name: "Save changes" }));
+  expect(dialog.getByRole("alert")).toHaveTextContent(/changed in another tab/i);
+  expect(dialog.getByLabelText("Meaning")).toHaveValue("to eat");
+  resetStore();
+  expect(getWord(item.id)?.meaning).toBe("to have a meal");
+});
+
+it("does not write an unrelated language, nonexistent id, or ambiguous id", () => {
+  const item = seed();
+  const unrelated = addWord({ ...item, word: "comer", languageCode: "es" });
+  const storageKey = "koe-vocabulary";
+  const original = localStorage.getItem(storageKey)!;
+  const draft = { word: "食べる", reading: "たべる", meaning: "to eat" };
+  expect(editJapaneseWord(unrelated.id, unrelated, draft)).toBe("changed");
+  expect(editJapaneseWord("unknown-id", item, draft)).toBe("changed");
+  expect(localStorage.getItem(storageKey)).toBe(original);
+
+  const ambiguous = JSON.stringify([...JSON.parse(original), { ...unrelated, id: item.id }]);
+  localStorage.setItem(storageKey, ambiguous);
+  expect(editJapaneseWord(item.id, item, draft)).toBe("changed");
+  expect(localStorage.getItem(storageKey)).toBe(ambiguous);
+});
+
+it("discards an unsaved draft on cancel", async () => {
+  const item = seed();
+  const { user, dialog } = await openEdit();
+  await user.clear(dialog.getByLabelText("Meaning"));
+  await user.type(dialog.getByLabelText("Meaning"), "to eat");
+  await user.click(dialog.getByRole("button", { name: "Cancel" }));
+  expect(screen.getByRole("button", { name: "Edit word" })).toHaveFocus();
+  await user.click(screen.getByRole("button", { name: "Edit word" }));
+  expect(screen.getByLabelText("Meaning")).toHaveValue(item.meaning);
+  resetStore();
+  expect(getWord(item.id)).toEqual(item);
+});

@@ -165,6 +165,44 @@ export function updateWord(
   return words[index];
 }
 
+type EditableWord = Pick<VocabularyItem, "word" | "reading" | "meaning">;
+
+export function editJapaneseWord(
+  id: string,
+  expected: EditableWord,
+  draft: EditableWord
+): "saved" | "invalid" | "changed" | "unavailable" {
+  const word = draft.word.trim();
+  const reading = draft.reading?.trim() || null;
+  const meaning = draft.meaning.trim();
+  if (!word || !meaning) return "invalid";
+
+  let current: VocabularyItem[];
+  try {
+    current = readStoredWords();
+    if (current.some((item) =>
+      typeof item.id !== "string" || typeof item.word !== "string" ||
+      !Array.isArray(item.contextSentences) || Number.isNaN(item.createdAt.getTime())
+    )) return "unavailable";
+  } catch {
+    return "unavailable";
+  }
+
+  const matches = current.filter((item) => item.id === id);
+  if (matches.length !== 1 || matches[0].languageCode !== "ja") return "changed";
+  const [existing] = matches;
+  if (existing.word !== expected.word || existing.reading !== expected.reading ||
+      existing.meaning !== expected.meaning) return "changed";
+
+  // Retain the identity used by spaced repetition and any contexts saved in another tab.
+  const next = current.map((item) =>
+    item.id === id ? { ...item, word, reading, meaning } : item
+  );
+  if (!saveToStorage(next)) return "unavailable";
+  words = next;
+  return "saved";
+}
+
 export function deleteWord(id: string): boolean {
   // A reader save in another tab can leave this tab's cache stale.
   // Start from the durable list and only change the cache after a successful write.

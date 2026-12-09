@@ -12,7 +12,6 @@ import {
   getWords,
   deleteWord,
   searchWords,
-  type VocabularyItem,
   type NewVocabularyItem,
 } from "@/lib/vocabulary/store";
 import { type LanguageCode, LANGUAGE_LIST } from "@/lib/languages";
@@ -75,9 +74,7 @@ export function VocabularyList() {
     setRevision((r) => r + 1);
   };
 
-  const handleEdit = (_item: VocabularyItem) => {
-    // Edit functionality can be expanded later
-  };
+  const handleEdit = () => setRevision((r) => r + 1);
 
   return (
     <div className="flex flex-col gap-4 p-4">
