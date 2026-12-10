@@ -1,3 +1,5 @@
+import { useId } from "react";
+
 interface PitchDiagramProps {
   morae: string[];
   accentPosition: number; // 0 = flat (heiban), N = drop after position N
@@ -55,6 +57,12 @@ export function PitchDiagram({
     ? `. Following particle が: ${heights[morae.length] ? "high" : "low"}.`
     : "";
 
+  const contourId = useId();
+  const wordPitch = heights.slice(0, morae.length).map(high => high ? "high" : "low");
+  const contourDescription = wordPitch.length
+    ? `Word pitch, one sound at a time: ${wordPitch.join(", ")}.`
+    : undefined;
+
   const points = heights.map((high, i) => ({
     x: PADDING_X + i * MORA_WIDTH + MORA_WIDTH / 2,
     y: high ? HIGH_Y : LOW_Y,
@@ -62,6 +70,7 @@ export function PitchDiagram({
 
   return (
     <div className="flex flex-col items-center">
+      {contourDescription && <span id={contourId} hidden>{contourDescription}</span>}
       <svg
         width={svgWidth}
         height={SVG_HEIGHT}
@@ -69,6 +78,7 @@ export function PitchDiagram({
         className="h-auto max-w-full overflow-visible"
         role="img"
         aria-label={`Pitch diagram: ${morae.join("")}${particleLabel}`}
+        aria-describedby={contourDescription ? contourId : undefined}
       >
         {/* Connecting lines */}
         {points.map((point, i) => {
