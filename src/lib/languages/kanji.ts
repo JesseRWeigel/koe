@@ -1114,20 +1114,30 @@ export function getKanji(character: string): KanjiEntry | undefined {
   return kanjiData.find((k) => k.character === character);
 }
 
+// Pasted Japanese text can use a compatibility ideograph or a font-specific
+// variant of the same character. Fold only for written-form comparison.
+function normalizeWrittenKanji(text: string): string {
+  return text.normalize('NFC').replace(
+    /(\p{Unified_Ideograph})[\uFE00-\uFE0F\u{E0100}-\u{E01EF}]/gu,
+    '$1',
+  );
+}
+
 export function searchKanji(query: string): KanjiEntry[] {
   const trimmed = query.trim();
   if (!trimmed) return [];
   // Japanese input methods can enter English search terms at full width.
   const meaningQuery = trimmed.normalize('NFKC').toLowerCase();
   const readingQuery = foldKana(trimmed);
+  const writtenQuery = normalizeWrittenKanji(trimmed);
 
   const directMatches = kanjiData.filter((k) =>
-    k.character === trimmed ||
+    normalizeWrittenKanji(k.character) === writtenQuery ||
     k.meanings.some((meaning) => meaning.toLowerCase().includes(meaningQuery)) ||
     k.readings.on.some((reading) => foldKana(reading).includes(readingQuery)) ||
     k.readings.kun.some((reading) => foldKana(reading).includes(readingQuery)) ||
     k.exampleWords.some((example) =>
-      example.word === trimmed || foldKana(example.reading) === readingQuery,
+      normalizeWrittenKanji(example.word) === writtenQuery || foldKana(example.reading) === readingQuery,
     ),
   );
 
