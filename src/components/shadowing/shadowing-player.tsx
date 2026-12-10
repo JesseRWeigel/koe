@@ -165,12 +165,14 @@ export function ShadowingPlayer({
     setPhase("idle");
   }, []);
 
+  const promptLanguage = language === "ja" ? "ja" : undefined;
+
   return (
     <Card className="w-full max-w-xl">
       <CardHeader>
-        <CardTitle className="text-center text-2xl">{sentence}</CardTitle>
+        <CardTitle lang={promptLanguage} className="text-center text-2xl">{sentence}</CardTitle>
         {reading && (
-          <p className="text-muted-foreground text-center text-lg">
+          <p lang={promptLanguage} className="text-muted-foreground text-center text-lg">
             {reading}
           </p>
         )}

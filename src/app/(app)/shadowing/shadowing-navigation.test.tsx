@@ -39,3 +39,15 @@ it.each([["es", "Buenos días"], ["pt-BR", "Bom dia"]])(
     expect(screen.getByText(firstSentence)).toBeInTheDocument();
   },
 );
+
+it("marks the Japanese sentence and reading for assistive pronunciation without changing the English gloss", () => {
+  localStorage.setItem("koe-language", "ja");
+  render(<LanguageProvider><ShadowingPage /></LanguageProvider>);
+
+  const next = screen.getByRole("button", { name: "Next Sentence" });
+  for (let i = 0; i < 5; i++) fireEvent.click(next);
+
+  expect(screen.getByText("今日はいい天気ですね")).toHaveAttribute("lang", "ja");
+  expect(screen.getByText("きょうはいいてんきですね")).toHaveAttribute("lang", "ja");
+  expect(screen.getByText("It's nice weather today, isn't it?").closest("[lang]")).toBeNull();
+});
