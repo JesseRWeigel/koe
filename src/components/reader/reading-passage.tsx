@@ -134,12 +134,14 @@ export function ReadingPassage({
   language,
   canSaveWords = false,
 }: ReadingPassageProps) {
-  const lines = content.split("\n");
+  // A streamed Japanese passage can start with blank lines before its title.
+  const passageText = language === "ja" ? content.trimStart() : content;
+  const lines = passageText.split("\n");
   const remainingText = lines.slice(1).join("\n").trim();
   // A completed Japanese response can omit the requested title line.
   const isUntitled = language === "ja" && canSaveWords && !remainingText;
   const title = isUntitled ? "" : lines[0]?.trim();
-  const body = isUntitled ? content.trim() : remainingText;
+  const body = isUntitled ? passageText.trim() : remainingText;
   const paragraphs = body.split(/\n\s*\n/);
 
   return (

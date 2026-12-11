@@ -97,9 +97,9 @@ it.each([
   ]);
 });
 
-it("renders a Japanese passage with individually focusable words and unchanged punctuation", async () => {
+it.each(["", "\r\n \r\n"])("renders the Japanese title and saves only passage words with prefix %j", async (prefix) => {
   localStorage.setItem("koe-language", "ja");
-  vi.stubGlobal("fetch", vi.fn(async () => new Response("近所の公園\n朝です。猫が公園にいます。")));
+  vi.stubGlobal("fetch", vi.fn(async () => new Response(`${prefix}近所の公園\n朝です。猫が公園にいます。`)));
   render(<LanguageProvider><ReadPage /></LanguageProvider>);
   const user = userEvent.setup();
 
@@ -107,6 +107,7 @@ it("renders a Japanese passage with individually focusable words and unchanged p
   await screen.findByRole("button", { name: "Choose a different topic" });
   const article = screen.getByRole("article");
   expect(article).toHaveAttribute("lang", "ja");
+  expect(within(article).getByRole("heading", { name: "近所の公園" })).toBeInTheDocument();
   expect(article.querySelector("p")?.textContent).toBe("朝です。猫が公園にいます。");
   expect(screen.queryByRole("button", { name: "猫が公園にいます。" })).not.toBeInTheDocument();
   const word = screen.getByRole("button", { name: "公園" });
@@ -131,22 +132,23 @@ it("does not offer to save a word from an incomplete Japanese stream", async () 
   vi.stubGlobal("fetch", vi.fn(async () => new Response(new ReadableStream({
     start(controller) {
       stream = controller;
-      stream.enqueue(encoder.encode("近所の公園\n猫が公園"));
+      stream.enqueue(encoder.encode("\n \n近所の公園\n猫が公園"));
     },
   }))));
   render(<LanguageProvider><ReadPage /></LanguageProvider>);
 
   fireEvent.click(screen.getByRole("button", { name: "Daily Life" }));
   expect(await screen.findByText("猫が公園")).toBeInTheDocument();
+  expect(screen.getByRole("heading", { name: "近所の公園" })).toBeInTheDocument();
   expect(screen.queryByRole("button", { name: "公園" })).not.toBeInTheDocument();
   stream.enqueue(encoder.encode("にいます。"));
   stream.close();
   expect(await screen.findByRole("button", { name: "公園" })).toBeInTheDocument();
 });
 
-it("treats a single-line Japanese response as passage text and saves a word", async () => {
+it.each(["", "\n \n"])("treats a single-line Japanese response with prefix %j as passage text", async (prefix) => {
   localStorage.setItem("koe-language", "ja");
-  vi.stubGlobal("fetch", vi.fn(async () => new Response("  猫が公園にいます。\n  ")));
+  vi.stubGlobal("fetch", vi.fn(async () => new Response(`${prefix}  猫が公園にいます。\n  `)));
   render(<LanguageProvider><ReadPage /></LanguageProvider>);
   const user = userEvent.setup();
 
