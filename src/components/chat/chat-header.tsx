@@ -44,11 +44,13 @@ export function ChatHeader({
   const levels = LEVELS[language];
 
   return (
-    <header className="flex h-16 shrink-0 items-center gap-2 border-b px-4">
-      <SidebarTrigger className="-ml-1" />
-      <Separator orientation="vertical" className="mr-2 h-4" />
-      <h1 className="text-lg font-semibold">Conversation Practice</h1>
-      <div className="ml-auto flex items-center gap-2">
+    <header className="flex min-h-16 shrink-0 flex-wrap items-center gap-x-4 gap-y-2 border-b px-4 py-2">
+      <div className="flex min-w-0 items-center gap-2">
+        <SidebarTrigger className="-ml-1 shrink-0" />
+        <Separator orientation="vertical" className="mr-2 h-4" />
+        <h1 className="text-lg font-semibold">Conversation Practice</h1>
+      </div>
+      <div className="flex w-full min-w-0 flex-wrap items-center gap-2 sm:ml-auto sm:w-auto">
         <ChatHistory onLoadConversation={onLoadConversation} disabled={isReplyPending} />
         <Select disabled={isReplyPending} value={language} onValueChange={(val: string | null) => { if (val) onLanguageChange(val as Language); }}>
           <SelectTrigger size="sm" aria-label="Conversation language">
@@ -63,7 +65,7 @@ export function ChatHeader({
           </SelectContent>
         </Select>
         <Select disabled={isReplyPending} value={level} onValueChange={(val: string | null) => { if (val) onLevelChange(val as Level); }}>
-          <SelectTrigger size="sm">
+          <SelectTrigger size="sm" aria-label="Conversation level">
             <SelectValue />
           </SelectTrigger>
           <SelectContent>
@@ -75,7 +77,7 @@ export function ChatHeader({
           </SelectContent>
         </Select>
         <Select disabled={isReplyPending} value={scenario} onValueChange={(val: string | null) => { if (val) onScenarioChange(val); }}>
-          <SelectTrigger size="sm">
+          <SelectTrigger size="sm" aria-label="Conversation scenario">
             <SelectValue />
           </SelectTrigger>
           <SelectContent>
