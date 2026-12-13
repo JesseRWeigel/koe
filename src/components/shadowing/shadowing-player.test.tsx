@@ -1,4 +1,4 @@
-import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, expect, it, vi } from "vitest";
 import { ShadowingPlayer } from "./shadowing-player";
 
@@ -114,6 +114,7 @@ it("cancels normal-speed playback on Start Over and ignores the old speech resul
   tts.speak.mockReturnValueOnce(new Promise((_, fail) => { reject = fail; }));
   render(sentence("おはよう"));
   const normal = await screen.findByRole("button", { name: "Listen at normal speed" });
+  await waitFor(() => expect(normal).toBeEnabled());
   await act(async () => fireEvent.click(normal));
   expect(normal).toBeDisabled();
   fireEvent.click(screen.getByRole("button", { name: "Start Over" }));

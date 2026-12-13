@@ -80,16 +80,21 @@ export default function ShadowingPage() {
 
   return (
     <>
-      <header className="flex h-16 shrink-0 items-center gap-2 border-b px-4">
-        <SidebarTrigger className="-ml-1" />
-        <Separator orientation="vertical" className="mr-2 h-4" />
-        <h1 className="text-lg font-semibold">Shadowing Practice</h1>
-        <div className="ml-auto flex gap-2">
+      <header className="flex min-h-16 shrink-0 flex-wrap items-center gap-x-4 gap-y-2 border-b px-4 py-2">
+        <div className="flex min-w-0 items-center gap-2">
+          <SidebarTrigger className="-ml-1" />
+          <Separator orientation="vertical" className="mr-2 h-4" />
+          <h1 className="text-lg font-semibold">Shadowing Practice</h1>
+        </div>
+        <div role="group" aria-label="Shadowing language" className="flex flex-wrap gap-2 sm:ml-auto">
           {LANGUAGE_LIST.map((lang) => (
             <Button
               key={lang.code}
               variant={language === lang.code ? "default" : "outline"}
               size="sm"
+              className="min-h-11 min-w-11 sm:min-h-0 sm:min-w-0"
+              aria-label={lang.label}
+              aria-pressed={language === lang.code}
               onClick={() => handleLanguageChange(lang.code)}
             >
               {lang.flag}

@@ -1,4 +1,4 @@
-import { cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import { afterEach, expect, it, vi } from "vitest";
 import { LanguageProvider } from "@/lib/context/language-context";
 import ShadowingPage from "./page";
@@ -50,4 +50,21 @@ it("marks the Japanese sentence and reading for assistive pronunciation without 
   expect(screen.getByText("今日はいい天気ですね")).toHaveAttribute("lang", "ja");
   expect(screen.getByText("きょうはいいてんきですね")).toHaveAttribute("lang", "ja");
   expect(screen.getByText("It's nice weather today, isn't it?").closest("[lang]")).toBeNull();
+});
+
+
+it("labels the language controls and exposes the current selection", () => {
+  localStorage.setItem("koe-language", "ja");
+  render(<LanguageProvider><ShadowingPage /></LanguageProvider>);
+
+  const group = within(screen.getByRole("group", { name: "Shadowing language" }));
+  const japanese = group.getByRole("button", { name: "Japanese", pressed: true });
+  const spanish = group.getByRole("button", { name: "Spanish", pressed: false });
+  expect(group.getByRole("button", { name: "Portuguese", pressed: false })).toBeInTheDocument();
+  expect(group.getByRole("button", { name: "French", pressed: false })).toBeInTheDocument();
+
+  fireEvent.click(spanish);
+  expect(spanish).toHaveAttribute("aria-pressed", "true");
+  expect(japanese).toHaveAttribute("aria-pressed", "false");
+  expect(screen.getByText("Buenos días")).toBeInTheDocument();
 });
