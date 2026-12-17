@@ -58,11 +58,11 @@ it("remembers the selected JLPT level after switching away and back", async () =
   );
 
   const user = userEvent.setup();
-  await user.click(screen.getByText("N5", { exact: true }));
+  await user.click(screen.getByRole("combobox", { name: "Reading level" }));
   await user.click(await screen.findByRole("option", { name: "N3" }));
-  await user.click(screen.getAllByRole("combobox")[0]);
+  await user.click(screen.getByRole("combobox", { name: "Reading language" }));
   await user.click(await screen.findByRole("option", { name: "Spanish" }));
-  await user.click(screen.getAllByRole("combobox")[0]);
+  await user.click(screen.getByRole("combobox", { name: "Reading language" }));
   await user.click(await screen.findByRole("option", { name: "Japanese" }));
   await user.click(screen.getByRole("button", { name: "Travel" }));
 

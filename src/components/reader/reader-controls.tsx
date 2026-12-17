@@ -37,7 +37,7 @@ export function ReaderControls({
   return (
     <div className="flex flex-wrap items-center gap-3 border-b px-4 py-3">
       <Select value={language} onValueChange={(val: string | null) => { if (val) onLanguageChange(val); }}>
-        <SelectTrigger>
+        <SelectTrigger aria-label="Reading language">
           <SelectValue />
         </SelectTrigger>
         <SelectContent>
@@ -50,7 +50,7 @@ export function ReaderControls({
       </Select>
 
       <Select value={level} onValueChange={(val: string | null) => { if (val) onLevelChange(val as LanguageLevel); }}>
-        <SelectTrigger>
+        <SelectTrigger aria-label="Reading level">
           <SelectValue />
         </SelectTrigger>
         <SelectContent>
