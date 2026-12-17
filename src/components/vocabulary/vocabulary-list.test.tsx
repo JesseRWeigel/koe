@@ -1,4 +1,4 @@
-import { cleanup, render, screen, within } from "@testing-library/react";
+import { cleanup, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { LanguageProvider } from "@/lib/context/language-context";
@@ -192,4 +192,51 @@ it("does not claim a Japanese Anki import succeeded after a failed write, and re
   expect(dialog.getByText(/successfully imported 2 words/i)).toBeVisible();
   expect(JSON.parse(localStorage.getItem(key)!).map((item: { word: string }) => item.word))
     .toEqual(["食べる", "読む", "泳ぐ", "走る"]);
+});
+
+it("keeps a saved Japanese word until the user confirms its removal", async () => {
+  const item = seed();
+  const user = userEvent.setup();
+  render(<LanguageProvider><VocabularyList /></LanguageProvider>);
+  const trigger = screen.getByRole("button", { name: "Delete word" });
+
+  await user.click(trigger);
+  expect(getWord(item.id)).toEqual(item);
+  let dialog = within(screen.getByRole("dialog", { name: "Delete saved word?" }));
+  expect(dialog.getByText(item.word)).toBeVisible();
+  await waitFor(() => expect(dialog.getByRole("button", { name: "Cancel" })).toHaveFocus());
+  await user.keyboard("{Escape}");
+  await waitFor(() => expect(trigger).toHaveFocus());
+  resetStore();
+  expect(getWord(item.id)).toEqual(item);
+
+  await user.click(trigger);
+  await user.click(within(screen.getByRole("dialog")).getByRole("button", { name: "Cancel" }));
+  await waitFor(() => expect(trigger).toHaveFocus());
+  expect(getWord(item.id)).toEqual(item);
+  await user.click(trigger);
+  dialog = within(screen.getByRole("dialog", { name: "Delete saved word?" }));
+  await user.click(dialog.getByRole("button", { name: "Delete word" }));
+  expect(getWord(item.id)).toBeUndefined();
+  expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+  await waitFor(() => expect(screen.getByRole("tab", { name: "Japanese" })).toHaveFocus());
+  resetStore();
+  expect(getWord(item.id)).toBeUndefined();
+});
+
+it("keeps the confirmation open if the browser cannot delete a Japanese word, then lets the user retry", async () => {
+  const item = seed();
+  const user = userEvent.setup();
+  render(<LanguageProvider><VocabularyList /></LanguageProvider>);
+  await user.click(screen.getByRole("button", { name: "Delete word" }));
+  const dialog = within(screen.getByRole("dialog", { name: "Delete saved word?" }));
+  const remove = dialog.getByRole("button", { name: "Delete word" });
+  vi.spyOn(Storage.prototype, "setItem").mockImplementationOnce(() => {
+    throw new DOMException("Storage rejected write", "QuotaExceededError");
+  });
+  await user.click(remove);
+  expect(dialog.getByRole("alert")).toHaveTextContent(/could not delete/i);
+  expect(getWord(item.id)).toEqual(item);
+  await user.click(remove);
+  expect(getWord(item.id)).toBeUndefined();
 });

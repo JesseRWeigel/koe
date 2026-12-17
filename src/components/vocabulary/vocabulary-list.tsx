@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useMemo, useEffect } from "react";
+import { useState, useMemo, useEffect, useRef } from "react";
 import { Search, BookOpen } from "lucide-react";
 import { Input } from "@/components/ui/input";
 import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs";
@@ -23,6 +23,7 @@ export function VocabularyList() {
   const [query, setQuery] = useState("");
   const [activeTab, setActiveTab] = useState<string>(activeLanguage);
   const [revision, setRevision] = useState(0);
+  const tabsRef = useRef<HTMLDivElement>(null);
 
   // When the global language changes, switch the active tab to match
   useEffect(() => {
@@ -66,12 +67,7 @@ export function VocabularyList() {
     return true;
   };
 
-  const handleDelete = (id: string) => {
-    deleteWord(id);
-    setRevision((r) => r + 1);
-  };
-
-  const handleEdit = () => setRevision((r) => r + 1);
+  const refreshWords = () => setRevision((r) => r + 1);
 
   return (
     <div className="flex flex-col gap-4 p-4">
@@ -96,7 +92,7 @@ export function VocabularyList() {
       </div>
 
       <Tabs value={activeTab} onValueChange={setActiveTab}>
-        <TabsList>
+        <TabsList ref={tabsRef}>
           {VOCAB_TABS.map((tab) => (
             <TabsTrigger key={tab.value} value={tab.value}>
               {tab.label}
@@ -126,8 +122,10 @@ export function VocabularyList() {
                   <WordCard
                     key={word.id}
                     item={word}
-                    onEdit={handleEdit}
-                    onDelete={handleDelete}
+                    onEdit={refreshWords}
+                    onDelete={deleteWord}
+                    onDeleted={refreshWords}
+                    afterDeleteFocus={tabsRef}
                   />
                 ))}
               </div>
