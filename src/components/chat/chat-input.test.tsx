@@ -27,3 +27,18 @@ it.each([{ isComposing: true }, { keyCode: 229 }])(
     expect(input).toHaveValue("")
   },
 )
+
+it("inserts a saved Japanese word into an editable prompt without sending it", () => {
+  const onSend = vi.fn()
+  render(<ChatInput onSend={onSend} disabled={false} practiceWord="公園" />)
+  const input = screen.getByRole("textbox")
+  const practice = screen.getByRole("button", { name: "Use 公園 in a practice prompt" })
+  fireEvent.change(input, { target: { value: "draft to keep" } })
+  expect(practice).toBeDisabled()
+  fireEvent.change(input, { target: { value: "" } })
+  fireEvent.click(practice)
+  expect(input).toHaveValue("「公園」を使って会話の練習をしたいです。")
+  expect(input).toHaveFocus()
+  expect(onSend).not.toHaveBeenCalled()
+})
+

@@ -1,16 +1,18 @@
 "use client";
 
-import { useState, useCallback, type KeyboardEvent } from "react";
+import { useState, useCallback, useRef, type KeyboardEvent } from "react";
 import { Button } from "@/components/ui/button";
 import { SendIcon } from "lucide-react";
 
 interface ChatInputProps {
   onSend: (text: string) => void;
   disabled: boolean;
+  practiceWord?: string | null;
 }
 
-export function ChatInput({ onSend, disabled }: ChatInputProps) {
+export function ChatInput({ onSend, disabled, practiceWord }: ChatInputProps) {
   const [input, setInput] = useState("");
+  const textareaRef = useRef<HTMLTextAreaElement>(null);
 
   const handleSend = useCallback(() => {
     const trimmed = input.trim();
@@ -33,8 +35,23 @@ export function ChatInput({ onSend, disabled }: ChatInputProps) {
 
   return (
     <div className="border-t p-4">
+      {practiceWord && (
+        <Button
+          type="button"
+          variant="outline"
+          className="mb-2 max-w-full"
+          disabled={disabled || !!input.trim()}
+          onClick={() => {
+            setInput(`「${practiceWord}」を使って会話の練習をしたいです。`);
+            textareaRef.current?.focus();
+          }}
+        >
+          <span className="truncate">Use {practiceWord} in a practice prompt</span>
+        </Button>
+      )}
       <div className="flex items-end gap-2">
         <textarea
+          ref={textareaRef}
           value={input}
           onChange={(e) => setInput(e.target.value)}
           onKeyDown={handleKeyDown}

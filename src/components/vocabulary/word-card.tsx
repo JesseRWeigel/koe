@@ -1,6 +1,7 @@
 "use client";
 
 import { useRef, useState, type RefObject } from "react";
+import Link from "next/link";
 import { Trash2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import {
@@ -121,6 +122,15 @@ export function WordCard({ item, onEdit, onDelete, onDeleted, afterDeleteFocus }
             </Badge>
           ))}
         </div>
+        {item.languageCode === "ja" && (
+          <Link
+            href={`/chat#practice=${encodeURIComponent(item.id)}`}
+            className="inline-flex min-h-9 items-center text-sm font-medium underline underline-offset-4"
+            aria-label={`Practice ${item.word} in Conversation`}
+          >
+            Practice in Conversation
+          </Link>
+        )}
         <p className="text-xs text-muted-foreground">
           Added{" "}
           <time dateTime={item.createdAt.toISOString()}>
