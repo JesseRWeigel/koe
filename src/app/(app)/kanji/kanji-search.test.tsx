@@ -33,3 +33,18 @@ it("still requires an exact written example after stripping an ideographic varia
   fireEvent.change(search, { target: { value: "電\u{E0100}車駅" } });
   expect(screen.getByRole("status")).toHaveTextContent("0 results");
 });
+
+
+it("makes the kanji detail scroll region keyboard reachable", () => {
+  render(<KanjiPage />);
+  fireEvent.change(screen.getByRole("textbox", { name: "Search kanji" }), {
+    target: { value: "電" },
+  });
+  fireEvent.click(screen.getByText("電", { exact: true }).closest("button")!);
+
+  const dialog = screen.getByRole("dialog", { name: "Kanji Detail" });
+  const details = within(dialog).getByRole("region", { name: "Kanji information" });
+  expect(details).toHaveAttribute("tabindex", "0");
+  expect(within(details).getByText("Example words")).toBeVisible();
+  expect(within(dialog).getByRole("button", { name: "Close" })).toBeVisible();
+});
