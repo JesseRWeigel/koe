@@ -132,6 +132,7 @@ export function KanjiBrowser() {
 
       <Dialog open={dialogOpen} onOpenChange={setDialogOpen}>
         <DialogContent
+          className="max-h-[calc(100dvh-2rem)] grid-rows-[auto_minmax(0,1fr)]"
           finalFocus={() =>
             openerRef.current?.isConnected ? openerRef.current : searchRef.current
           }
@@ -139,7 +140,16 @@ export function KanjiBrowser() {
           <DialogHeader>
             <DialogTitle>Kanji Detail</DialogTitle>
           </DialogHeader>
-          {selectedKanji && <KanjiDetail kanji={selectedKanji} />}
+          {selectedKanji && (
+            <div
+              role="region"
+              aria-label="Kanji information"
+              tabIndex={0}
+              className="min-h-0 overflow-y-auto focus-visible:outline-2 focus-visible:outline-ring"
+            >
+              <KanjiDetail kanji={selectedKanji} />
+            </div>
+          )}
         </DialogContent>
       </Dialog>
     </div>
