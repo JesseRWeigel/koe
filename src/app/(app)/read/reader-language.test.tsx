@@ -164,6 +164,28 @@ it.each(["", "\n \n"])("treats a single-line Japanese response with prefix %j as
   expect(getWords("ja")).toMatchObject([{ word: "公園", meaning: "park", contextSentences: ["猫が公園にいます。"] }]);
 });
 
+it("keeps the first sentence of untitled multiline Japanese passages available for review after reload", async () => {
+  localStorage.setItem("koe-language", "ja");
+  vi.stubGlobal("fetch", vi.fn(async () => new Response("猫が公園にいます。\n犬もいます。")));
+  render(<LanguageProvider><ReadPage /></LanguageProvider>);
+  const user = userEvent.setup();
+
+  await user.click(screen.getByRole("button", { name: "Daily Life" }));
+  await screen.findByRole("button", { name: "Choose a different topic" });
+  const article = within(screen.getByRole("article"));
+  expect(article.queryByRole("heading")).not.toBeInTheDocument();
+  await user.click(article.getByRole("button", { name: "公園" }));
+  const dialog = within(screen.getByRole("dialog"));
+  await user.type(dialog.getByLabelText("Meaning"), "park");
+  await user.click(dialog.getByRole("button", { name: "Save to vocabulary" }));
+  expect(dialog.getByRole("status")).toHaveTextContent("Saved with its sentence.");
+
+  resetStore();
+  const saved = getWords("ja");
+  expect(saved).toMatchObject([{ word: "公園", contextSentences: ["猫が公園にいます。"] }]);
+  expect(getDueVocabCards(saved).map(({ id }) => id)).toEqual([saved[0].id]);
+});
+
 it("can choose a different topic after an interrupted Japanese passage", async () => {
   localStorage.setItem("koe-language", "ja");
   let stream!: ReadableStreamDefaultController<Uint8Array>;

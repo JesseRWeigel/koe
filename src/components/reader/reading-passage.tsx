@@ -138,9 +138,12 @@ export function ReadingPassage({
   const passageText = language === "ja" ? content.trimStart() : content;
   const lines = passageText.split("\n");
   const remainingText = lines.slice(1).join("\n").trim();
-  // A completed Japanese response can omit the requested title line.
-  const isUntitled = language === "ja" && canSaveWords && !remainingText;
-  const title = isUntitled ? "" : lines[0]?.trim();
+  const firstLine = lines[0]?.trim() ?? "";
+  // Without a blank title separator, a complete opening sentence is likely
+  // body text. Keep it selectable instead of turning it into a heading.
+  const startsWithSentence = /[。！？!?][」』）】]*$/.test(firstLine) && Boolean(lines[1]?.trim());
+  const isUntitled = language === "ja" && canSaveWords && (!remainingText || startsWithSentence);
+  const title = isUntitled ? "" : firstLine;
   const body = isUntitled ? passageText.trim() : remainingText;
   const paragraphs = body.split(/\n\s*\n/);
 
