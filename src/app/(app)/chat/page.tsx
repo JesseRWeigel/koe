@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useCallback, useRef, useMemo, useEffect } from "react";
+import { useState, useCallback, useRef, useMemo, useEffect, useSyncExternalStore } from "react";
 import { useChat } from "@ai-sdk/react";
 import { DefaultChatTransport } from "ai";
 import type { UIMessage } from "ai";
@@ -17,6 +17,20 @@ import { recordConversation } from "@/lib/dashboard/stats";
 import { useLanguage } from "@/lib/context/language-context";
 import { codeToLanguage, languageToCode } from "@/lib/languages";
 
+import { getWord } from "@/lib/vocabulary/store";
+
+// This is a local reference to a saved word; the prompt is never sent on mount.
+function readPracticeWord(): string | null {
+  const id = new URLSearchParams(window.location.hash.slice(1)).get("practice");
+  const item = id ? getWord(id) : undefined;
+  return item?.languageCode === "ja" ? item.word : null;
+}
+
+function subscribeToPracticeWord(onChange: () => void): () => void {
+  window.addEventListener("hashchange", onChange);
+  return () => window.removeEventListener("hashchange", onChange);
+}
+
 function extractText(message: UIMessage): string {
   return (
     message.parts
@@ -31,8 +45,15 @@ export default function ChatPage() {
   // The sidebar sets the default for a new chat, not the language of an
   // existing transcript. Keep the current chat's header, request and history aligned.
   const [conversationLanguage, setConversationLanguage] = useState<Language | null>(null);
+  const [practiceDismissed, setPracticeDismissed] = useState(false);
+  const selectedPracticeWord = useSyncExternalStore(
+    subscribeToPracticeWord,
+    readPracticeWord,
+    () => null,
+  );
+  const practiceWord = practiceDismissed ? null : selectedPracticeWord;
   const preferredLanguage = codeToLanguage(langCode);
-  const language = conversationLanguage ?? preferredLanguage;
+  const language = conversationLanguage ?? (practiceWord ? "japanese" : preferredLanguage);
   const [selectedLevel, setLevel] = useState<Level | null>(null);
   const levels = LEVELS[language];
   const level = levels.find(({ value }) => value === selectedLevel)?.value ?? levels[0].value;
@@ -110,6 +131,7 @@ export default function ChatPage() {
 
   const handleLanguageChange = useCallback(
     (newLanguage: Language) => {
+      setPracticeDismissed(true);
       setLangCode(languageToCode(newLanguage));
       setConversationLanguage(null);
       setLevel(null);
@@ -139,6 +161,7 @@ export default function ChatPage() {
         });
       }
 
+      setPracticeDismissed(true);
       setConversationId(conv.id);
       setConversationStartedAt(conv.startedAt);
       setLangCode(languageToCode(storedLanguage));
@@ -190,7 +213,7 @@ export default function ChatPage() {
         </p>
       )}
       <ChatMessages messages={messages} status={status} />
-      <ChatInput onSend={handleSend} disabled={isReplyPending} />
+      <ChatInput onSend={handleSend} disabled={isReplyPending} practiceWord={practiceWord} />
     </div>
   );
 }
