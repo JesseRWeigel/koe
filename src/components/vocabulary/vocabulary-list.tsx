@@ -16,10 +16,12 @@ import {
 } from "@/lib/vocabulary/store";
 import { type LanguageCode, LANGUAGE_LIST } from "@/lib/languages";
 import { useLanguage } from "@/lib/context/language-context";
+import { useBrowserReady } from "@/lib/context/use-browser-ready";
 import { getSeedVocabulary } from "@/lib/vocabulary/seed";
 
 export function VocabularyList() {
   const { language: activeLanguage } = useLanguage();
+  const ready = useBrowserReady();
   const [query, setQuery] = useState("");
   const [activeTab, setActiveTab] = useState<string>(activeLanguage);
   const [revision, setRevision] = useState(0);
@@ -51,11 +53,12 @@ export function VocabularyList() {
   const words = useMemo(() => {
     // revision is used to trigger re-computation
     void revision;
+    if (!ready) return [];
     if (query.trim()) {
       return searchWords(query, languageFilter);
     }
     return getWords(languageFilter);
-  }, [query, languageFilter, revision]);
+  }, [ready, query, languageFilter, revision]);
 
   const handleAdd = (item: NewVocabularyItem) => {
     return handleImport([item]);
