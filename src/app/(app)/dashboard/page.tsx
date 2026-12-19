@@ -12,10 +12,14 @@ import {
   PenLineIcon,
 } from "lucide-react";
 import { getDashboardStats } from "@/lib/dashboard";
+import { useBrowserReady } from "@/lib/context/use-browser-ready";
 import Link from "next/link";
 
 export default function DashboardPage() {
-  const stats = getDashboardStats();
+  const ready = useBrowserReady();
+  const stats = ready ? getDashboardStats() : {
+    wordsLearned: 0, dueToday: 0, retention: null, conversations: 0, streakDays: 0,
+  };
 
   return (
     <>
