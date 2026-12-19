@@ -5,7 +5,7 @@ import { createStudyBackup, parseStudyBackup } from "./codec";
 const time = "2026-12-19T08:00:00.000Z";
 const basic = {
   "koe-vocabulary": [
-    { id: "w1", word: "?", reading: "??", meaning: "water", partOfSpeech: "noun", languageCode: "ja", contextSentences: [], tags: [], createdAt: time },
+    { id: "w1", word: "水", reading: "みず", meaning: "water", partOfSpeech: "noun", languageCode: "ja", contextSentences: [], tags: [], createdAt: time },
     { id: "w2", word: "agua", reading: null, meaning: "water", partOfSpeech: "noun", languageCode: "es", contextSentences: [], tags: [], createdAt: time },
   ],
   "koe-srs-state": { w1: { due: time, stability: 3, difficulty: 4, state: 2, elapsed_days: 1, learning_steps: 0, scheduled_days: 3, reps: 2, lapses: 0 } },
