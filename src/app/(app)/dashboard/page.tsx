@@ -12,6 +12,7 @@ import {
   PenLineIcon,
 } from "lucide-react";
 import { getDashboardStats } from "@/lib/dashboard";
+import { StudyBackup } from "@/components/dashboard/study-backup";
 import { useBrowserReady } from "@/lib/context/use-browser-ready";
 import Link from "next/link";
 
@@ -145,6 +146,7 @@ export default function DashboardPage() {
             </Card>
           </Link>
         </div>
+        <StudyBackup />
       </main>
     </>
   );
