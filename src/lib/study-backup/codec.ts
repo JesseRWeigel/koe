@@ -74,6 +74,24 @@ export function parseStudyBackup(raw: string): StudyData {
   return value.data;
 }
 
+// Current and migrated histories may carry extra fields the live reader tolerates.
+// Export only the public schema; keep strict validation for the resulting file.
+function exportHistory(value: unknown): unknown {
+  if (!Array.isArray(value)) return value;
+  return value.map((entry) => {
+    if (!object(entry)) return entry;
+    const { id, language, level, startedAt, messages } = entry;
+    return {
+      id, language, level, startedAt,
+      messages: Array.isArray(messages)
+        ? messages.map((message) => object(message)
+          ? { role: message.role, text: message.text }
+          : message)
+        : messages,
+    };
+  });
+}
+
 export function createStudyBackup(
   storage: Pick<Storage, "getItem">,
   { includeConversations = false } = {},
@@ -82,7 +100,12 @@ export function createStudyBackup(
   for (const key of keys) {
     if (!includeConversations && (key === "koe-conversations-v2" || key === "koe-conversations")) continue;
     const raw = storage.getItem(key);
-    if (raw !== null) data[key] = JSON.parse(raw);
+    if (raw !== null) {
+      const value: unknown = JSON.parse(raw);
+      data[key] = key === "koe-conversations-v2" || key === "koe-conversations"
+        ? exportHistory(value)
+        : value;
+    }
   }
   if (Object.keys(data).length === 0) throw new Error("No saved study data to export yet.");
   const raw = JSON.stringify({ format, version, data }, null, 2);
