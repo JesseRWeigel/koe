@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 
-import { createStudyBackup, parseStudyBackup } from "./codec";
+import { createStudyBackup, parseStudyBackup, previewStudyBackup } from "./codec";
 
 const time = "2026-12-19T08:00:00.000Z";
 const basic = {
@@ -64,4 +64,14 @@ it("exports recognized conversation fields from readable legacy records without 
   const expected = [{ id: "legacy", language: "ja", level: "N5", startedAt: time,
     messages: [{ role: "user", text: "keep me" }] }];
   expect(parseStudyBackup(raw)).toEqual({ "koe-conversations": expected, "koe-conversations-v2": expected });
+});
+
+it("previews counts only, leaving omitted sections distinct from empty ones", () => {
+  const storage = storageWith({ ...basic, ...conversations, "koe-vocabulary": [] });
+  const raw = createStudyBackup(storage, { includeConversations: true });
+  expect(previewStudyBackup(raw)).toEqual({
+    vocabulary: 0, reviewCards: 1, primaryConversationRecords: 1, legacyConversationRecords: null,
+  });
+  expect(previewStudyBackup(createStudyBackup(storage)).primaryConversationRecords).toBeNull();
+  expect(() => previewStudyBackup(raw.replace('"version": 1', '"version": 2'))).toThrow(/Unsupported/);
 });
