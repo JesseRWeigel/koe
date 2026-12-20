@@ -2,7 +2,7 @@
 // obtain consent and apply the entire validated payload as a separate operation.
 const format = "koe-study-backup";
 const version = 1;
-const maxBytes = 5 * 1024 * 1024;
+export const MAX_STUDY_BACKUP_BYTES = 5 * 1024 * 1024;
 const keys = [
   "koe-vocabulary", "koe-srs-state", "koe-review-stats", "koe-streak",
   "koe-conversations-v2", "koe-conversation-count-v2", "koe-conversations",
@@ -59,7 +59,7 @@ const validators: Record<StudyKey, (value: unknown) => boolean> = {
 };
 
 export function parseStudyBackup(raw: string): StudyData {
-  if (new TextEncoder().encode(raw).byteLength > maxBytes) throw new Error("Study backup is too large.");
+  if (new TextEncoder().encode(raw).byteLength > MAX_STUDY_BACKUP_BYTES) throw new Error("Study backup is too large.");
   const value: unknown = JSON.parse(raw);
   if (!object(value) || !hasOnly(value, ["format", "version", "data"]) ||
     value.format !== format || value.version !== version ||
@@ -111,4 +111,20 @@ export function createStudyBackup(
   const raw = JSON.stringify({ format, version, data }, null, 2);
   parseStudyBackup(raw);
   return raw;
+}
+
+// Return counts only, never private study text or an applicable storage payload.
+export function previewStudyBackup(raw: string) {
+  const data = parseStudyBackup(raw);
+  const listCount = (value: unknown): number | null => Array.isArray(value) ? value.length : null;
+  const conversationCounts = [
+    listCount(data["koe-conversations-v2"]),
+    listCount(data["koe-conversations"]),
+  ];
+  return {
+    vocabulary: listCount(data["koe-vocabulary"]),
+    reviewCards: object(data["koe-srs-state"]) ? Object.keys(data["koe-srs-state"]).length : null,
+    primaryConversationRecords: conversationCounts[0],
+    legacyConversationRecords: conversationCounts[1],
+  };
 }

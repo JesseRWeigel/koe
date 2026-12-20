@@ -1,13 +1,34 @@
 "use client";
 
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { createStudyBackup } from "@/lib/study-backup/codec";
+import { createStudyBackup, MAX_STUDY_BACKUP_BYTES, previewStudyBackup } from "@/lib/study-backup/codec";
 
 export function StudyBackup() {
   const [includeConversations, setIncludeConversations] = useState(false);
   const [notice, setNotice] = useState("");
+
+  const [preview, setPreview] = useState("");
+  const requestId = useRef(0);
+
+  async function inspect(file: File) {
+    const id = ++requestId.current;
+    setPreview("Checking backup…");
+    try {
+      if (file.size > MAX_STUDY_BACKUP_BYTES) throw new Error("File is too large.");
+      const raw = new TextDecoder("utf-8", { fatal: true }).decode(await file.arrayBuffer());
+      const info = previewStudyBackup(raw);
+      const show = (count: number | null) => count ?? "not included";
+      if (id === requestId.current) {
+        setPreview(`Valid Koe backup. Vocabulary: ${show(info.vocabulary)}. Review cards: ${show(info.reviewCards)}. Saved conversations: ${show(info.primaryConversationRecords)}. Legacy conversation records: ${show(info.legacyConversationRecords)}. No data was changed.`);
+      }
+    } catch {
+      if (id === requestId.current) {
+        setPreview("Could not preview the file. Choose a valid Koe backup no larger than 5 MiB. No data was changed.");
+      }
+    }
+  }
 
   function download() {
     let url: string | undefined;
@@ -61,6 +82,19 @@ export function StudyBackup() {
         </p>
         <Button type="button" variant="outline" onClick={download}>Download JSON</Button>
         <p role="status" className="text-sm">{notice}</p>
+        <label className="grid gap-2 text-sm">
+          Preview a Koe backup (read only)
+          <input
+            type="file"
+            accept=".json,application/json"
+            onChange={(event) => {
+              const file = event.currentTarget.files?.[0];
+              event.currentTarget.value = "";
+              if (file) void inspect(file);
+            }}
+          />
+        </label>
+        <p role="status" className="text-sm">{preview}</p>
       </CardContent>
     </Card>
   );
