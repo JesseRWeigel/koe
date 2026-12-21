@@ -134,7 +134,7 @@ export function WritingEditor({ onCorrection }: WritingEditorProps) {
   }
 
   const charCount = text.length;
-  const wordCount = countWords(text);
+  const wordCount = langCode === "ja" ? null : countWords(text);
 
   return (
     <div className="space-y-4">
@@ -224,7 +224,7 @@ export function WritingEditor({ onCorrection }: WritingEditorProps) {
         />
         <div className="flex justify-end gap-3 text-xs text-muted-foreground">
           <span>{charCount} characters</span>
-          <span>{wordCount} words</span>
+          {wordCount !== null && <span>{wordCount} words</span>}
         </div>
       </div>
 
