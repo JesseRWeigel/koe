@@ -251,3 +251,21 @@ it.each([
   expect(screen.queryByRole("alert")).not.toBeInTheDocument();
   expect(fetchMock).toHaveBeenCalledTimes(2);
 });
+
+it("keeps Japanese words whole across hard wraps without joining Latin text or paragraphs", async () => {
+  const user = userEvent.setup();
+  vi.stubGlobal("fetch", vi.fn(async () => new Response(
+    "近所の公園\n\n猫が公\r\n園にいます。\n\nOpen\nStation",
+  )));
+  render(<LanguageProvider><ReadPage /></LanguageProvider>);
+  await user.click(screen.getByRole("button", { name: "Daily Life" }));
+  await screen.findByRole("button", { name: "Choose a different topic" });
+  const article = screen.getByRole("article");
+  expect(Array.from(article.querySelectorAll("p"), (p) => p.textContent))
+    .toEqual(["猫が公園にいます。", "Open Station"]);
+  await user.click(within(article).getByRole("button", { name: "公園" }));
+  const dialog = screen.getByRole("dialog");
+  await user.type(within(dialog).getByRole("textbox", { name: "Meaning" }), "park");
+  await user.click(within(dialog).getByRole("button", { name: "Save to vocabulary" }));
+  expect(getWords("ja")).toMatchObject([{ word: "公園", meaning: "park", contextSentences: ["猫が公園にいます。"] }]);
+});

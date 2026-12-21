@@ -74,6 +74,15 @@ function WordToken({ word, source }: {
 
 type CaptureLanguage = "ja" | "es";
 
+// A hard wrap inside Japanese text isn't a word boundary. Keep spaces for
+// mixed-script text and other languages; blank lines are split before this.
+const japaneseHardWrap = /(?<=[\p{Script_Extensions=Han}\p{Script_Extensions=Hiragana}\p{Script_Extensions=Katakana}])\r?\n(?=[\p{Script_Extensions=Han}\p{Script_Extensions=Hiragana}\p{Script_Extensions=Katakana}])/gu;
+
+function unwrapParagraph(paragraph: string, language?: LanguageCode) {
+  const text = language === "ja" ? paragraph.replace(japaneseHardWrap, "") : paragraph;
+  return text.replace(/\n/g, " ");
+}
+
 function makeSegmenter(language: CaptureLanguage, granularity: "sentence" | "word") {
   return typeof Intl.Segmenter === "function"
     ? new Intl.Segmenter(language, { granularity })
@@ -156,7 +165,7 @@ export function ReadingPassage({
         {paragraphs.map((para, i) => (
           <PassageLine
             key={i}
-            line={para.replace(/\n/g, " ")}
+            line={unwrapParagraph(para, language)}
             language={language}
             canSaveWords={canSaveWords}
           />
