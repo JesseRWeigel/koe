@@ -35,6 +35,15 @@ it("shows a Japanese writing prompt without making the English cue a draft", () 
   expect(input).toHaveFocus();
 });
 
+it("counts Japanese characters without claiming an unsegmented word count", () => {
+  const { input } = openEditor();
+  const draft = "今日は公園で本を読みました。";
+  fireEvent.change(input, { target: { value: draft } });
+
+  expect(screen.getByText(draft.length + " characters")).toBeVisible();
+  expect(screen.queryByText(/^\d+ words$/)).not.toBeInTheDocument();
+});
+
 it("keeps an existing Japanese draft intact and submits only what the learner wrote", async () => {
   const fetchWriting = vi.fn().mockResolvedValue({ ok: false });
   vi.stubGlobal("fetch", fetchWriting);
@@ -73,6 +82,7 @@ it.each([["es", "Spanish"], ["pt-BR", "Portuguese"]])(
     expect(screen.getByRole("textbox", { name: `Write in ${label}` }))
       .toHaveValue("Describe your day today");
     expect(prompt).not.toHaveAttribute("aria-pressed");
+    expect(screen.getByText("4 words")).toBeVisible();
   },
 );
 
