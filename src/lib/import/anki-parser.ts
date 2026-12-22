@@ -68,11 +68,40 @@ export function parseAnkiExport(
 ): ImportedCard[] {
   if (!text.trim()) return [];
 
-  const effectiveDelimiter = delimiter ?? detectDelimiter(text);
-  const lines = text.split("\n");
+  const lines = text.replace(/^\uFEFF/, "").split("\n");
+  const namedSeparators = new Map([
+    ["tab", "\t"], ["comma", ","], ["semicolon", ";"],
+    ["space", " "], ["pipe", "|"], ["colon", ":"],
+  ]);
+  const metadata = new Set([
+    "separator", "html", "tags", "columns", "notetype", "deck",
+    "notetype column", "deck column", "tags column", "guid column",
+  ]);
+  // Anki exports can begin with #key:value headers. Only consume recognized
+  // headers before the first data row; hash-prefixed cards remain valid data.
+  let firstData = 0;
+  let headerDelimiter: string | undefined;
+  while (firstData < lines.length) {
+    const line = lines[firstData];
+    if (!line.trim()) {
+      firstData++;
+      continue;
+    }
+    const header = /^#([^:]+):(.*)$/.exec(line.replace(/\r$/, ""));
+    const key = header?.[1].toLowerCase();
+    if (!key || !metadata.has(key)) break;
+    if (key === "separator") {
+      const value = header![2];
+      const named = namedSeparators.get(value.trim().toLowerCase());
+      headerDelimiter = named ?? (value.length === 1 ? value : undefined);
+    }
+    firstData++;
+  }
+
+  const effectiveDelimiter = delimiter ?? headerDelimiter ?? detectDelimiter(lines[firstData] ?? "");
   const cards: ImportedCard[] = [];
 
-  for (const line of lines) {
+  for (const line of lines.slice(firstData)) {
     if (!line.trim()) continue;
     const fields = parseLine(line, effectiveDelimiter);
     cards.push({ fields });

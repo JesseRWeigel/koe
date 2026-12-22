@@ -16,6 +16,40 @@ describe("parseAnkiExport", () => {
     ]);
   });
 
+  it("reads an Anki separator header without importing its metadata", () => {
+    const input = "\uFEFF#separator:tab\r\n#html:false\r\n#columns:Word\tReading\tMeaning\r\n食べる\tたべる\tto eat\r\n飲む\tのむ\tto drink";
+    expect(parseAnkiExport(input)).toEqual([
+      { fields: ["食べる", "たべる", "to eat"] },
+      { fields: ["飲む", "のむ", "to drink"] },
+    ]);
+  });
+
+  it("uses the first nonblank data row for delimiter detection", () => {
+    expect(parseAnkiExport("\n\n食べる\tたべる\tto eat")).toEqual([
+      { fields: ["食べる", "たべる", "to eat"] },
+    ]);
+  });
+
+  it("honors a named separator and explicit override", () => {
+    expect(parseAnkiExport("#separator:pipe\n食べる|たべる|to eat")).toEqual([
+      { fields: ["食べる", "たべる", "to eat"] },
+    ]);
+    expect(parseAnkiExport("#separator:comma\n食べる;たべる;to eat", ";")).toEqual([
+      { fields: ["食べる", "たべる", "to eat"] },
+    ]);
+  });
+
+  it("does not strip unknown directives or header-like rows after data starts", () => {
+    expect(parseAnkiExport("#useful,meaning\n#html:false,meaning")).toEqual([
+      { fields: ["#useful", "meaning"] },
+      { fields: ["#html:false", "meaning"] },
+    ]);
+  });
+
+  it("returns no cards for Anki metadata alone", () => {
+    expect(parseAnkiExport("#separator:tab\n#html:false\n#deck:Japanese")).toEqual([]);
+  });
+
   it("parses comma-separated values correctly", () => {
     const input = "食べる,たべる,to eat\n飲む,のむ,to drink";
     const result = parseAnkiExport(input);
