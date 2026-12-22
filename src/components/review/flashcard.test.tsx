@@ -84,3 +84,24 @@ describe("review flashcard keyboard flow", () => {
     expect(onReveal).toHaveBeenCalledOnce();
   });
 });
+
+it("keeps a long Japanese answer in the card's layout when revealed", () => {
+  const longCard = {
+    ...card,
+    word: "公園",
+    reading: "こうえん",
+    meaning: "A public park or garden where neighborhood residents can walk and relax.",
+    exampleSentence: "日曜日の朝、駅から少し離れた静かな公園に向かう途中で、以前から気になっていた小さな喫茶店の前を通りかかりました。".repeat(5),
+  };
+  const { rerender } = render(<Flashcard card={longCard} revealed={false} onReveal={() => {}} />);
+  expect(screen.queryByText(longCard.exampleSentence)).not.toBeInTheDocument();
+  rerender(<Flashcard card={longCard} revealed onReveal={() => {}} />);
+  const example = screen.getByText(longCard.exampleSentence);
+  const backFace = example.parentElement!;
+  // Both faces occupy the same in-flow grid cell so the taller one sets the
+  // card's height, unlike an absolutely positioned answer that can overlap ratings.
+  expect(backFace).toHaveClass("col-start-1", "row-start-1");
+  expect(backFace).not.toHaveClass("absolute");
+  expect(backFace.parentElement).toHaveClass("grid");
+  expect(screen.getByRole("status")).toHaveTextContent(longCard.exampleSentence);
+});
