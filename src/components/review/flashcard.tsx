@@ -48,13 +48,15 @@ export function Flashcard({ card, onReveal, revealed }: FlashcardProps) {
         className="perspective-[1000px] w-full max-w-lg cursor-pointer rounded-xl text-center focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-ring aria-disabled:cursor-default"
         onClick={handleReveal}
       >
+        {/* Overlay in-flow faces in one grid cell so long revealed answers
+            expand the card rather than covering progress or rating controls. */}
         <span
           aria-hidden="true"
-          className={`relative block transition-transform duration-500 [transform-style:preserve-3d] motion-reduce:transition-none ${
+          className={`grid transition-transform duration-500 [transform-style:preserve-3d] motion-reduce:transition-none ${
             revealed ? "[transform:rotateY(180deg)]" : ""
           }`}
         >
-          <span className="flex min-h-[280px] flex-col items-center justify-center rounded-xl bg-card p-8 ring-1 ring-foreground/10 [backface-visibility:hidden]">
+          <span className="col-start-1 row-start-1 flex min-h-[280px] min-w-0 flex-col items-center justify-center rounded-xl bg-card p-8 wrap-anywhere ring-1 ring-foreground/10 [backface-visibility:hidden]">
             <span className="text-4xl font-bold">{card.word}</span>
             {reading && <span className="text-muted-foreground mt-3 text-xl">{reading}</span>}
             {!revealed && (
@@ -64,7 +66,7 @@ export function Flashcard({ card, onReveal, revealed }: FlashcardProps) {
             )}
           </span>
 
-          <span className="absolute inset-0 flex min-h-[280px] flex-col items-center justify-center rounded-xl bg-card p-8 ring-1 ring-foreground/10 [backface-visibility:hidden] [transform:rotateY(180deg)]">
+          <span className="col-start-1 row-start-1 flex min-h-[280px] min-w-0 flex-col items-center justify-center rounded-xl bg-card p-8 wrap-anywhere ring-1 ring-foreground/10 [backface-visibility:hidden] [transform:rotateY(180deg)]">
             {revealed && (
               <>
                 <span className="text-2xl font-semibold">{card.meaning}</span>
