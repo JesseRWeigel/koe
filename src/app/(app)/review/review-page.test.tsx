@@ -4,6 +4,8 @@ import { afterEach, expect, it, vi } from "vitest";
 import { LanguageProvider } from "@/lib/context/language-context";
 import { loadSrsState, SRS_STORAGE_KEY } from "@/lib/srs/srs-storage";
 import { resetStore, saveReaderWord, getWords } from "@/lib/vocabulary/store";
+import { getDashboardStats, resetStats } from "@/lib/dashboard";
+import DashboardPage from "../dashboard/page";
 import ReviewPage from "./page";
 
 vi.mock("next/navigation", () => ({ useRouter: () => ({ push: vi.fn() }) }));
@@ -14,6 +16,7 @@ afterEach(() => {
   vi.restoreAllMocks();
   localStorage.clear();
   resetStore();
+  resetStats();
 });
 
 function startJapaneseReview(strict = false) {
@@ -34,10 +37,12 @@ it("does not rate the next Japanese card before its answer is revealed", () => {
   });
   expect(screen.getByRole("button", { name: "Reveal answer for 朝" })).toHaveAttribute("aria-expanded", "false");
   expect(Object.keys(loadSrsState())).toEqual([park]);
+  expect(JSON.parse(localStorage.getItem("koe-review-stats")!)).toEqual({ correct: 1, total: 1 });
 
   fireEvent.click(screen.getByRole("button", { name: "Reveal answer for 朝" }));
   fireEvent.keyDown(document.body, { key: "3" });
   expect(Object.keys(loadSrsState())).toEqual([park, morning]);
+  expect(JSON.parse(localStorage.getItem("koe-review-stats")!)).toEqual({ correct: 2, total: 2 });
 });
 
 it("persists a Japanese review rating exactly once under Strict Mode", () => {
@@ -45,6 +50,7 @@ it("persists a Japanese review rating exactly once under Strict Mode", () => {
   const setItem = vi.spyOn(Storage.prototype, "setItem");
   fireEvent.keyDown(document.body, { key: "3" });
   expect(setItem.mock.calls.filter(([key]) => key === SRS_STORAGE_KEY)).toHaveLength(1);
+  expect(setItem.mock.calls.filter(([key]) => key === "koe-review-stats")).toHaveLength(1);
   expect(Object.keys(loadSrsState())).toEqual([park]);
   expect(screen.getByRole("button", { name: "Reveal answer for 朝" })).toBeInTheDocument();
 });
@@ -59,6 +65,8 @@ it("keeps the revealed Japanese card and allows retry when a review rating canno
   expect(screen.getByRole("alert")).toHaveTextContent(/could not save.*try again/i);
   expect(screen.getByRole("button", { name: "Reveal answer for 公園" })).toHaveAttribute("aria-expanded", "true");
   expect(Object.keys(loadSrsState())).toEqual([]);
+  expect(localStorage.getItem("koe-review-stats")).toBeNull();
+  expect(localStorage.getItem("koe-streak")).toBeNull();
 
   fireEvent.keyDown(document.body, { key: "3" });
   expect(screen.queryByRole("alert")).not.toBeInTheDocument();
@@ -67,4 +75,68 @@ it("keeps the revealed Japanese card and allows retry when a review rating canno
   expect(loadSrsState()[morning]).toBeUndefined();
   expect(screen.getByRole("button", { name: "Reveal answer for 朝" })).toHaveAttribute("aria-expanded", "false");
   expect(setItem.mock.calls.filter(([key]) => key === SRS_STORAGE_KEY)).toHaveLength(2);
+  expect(JSON.parse(localStorage.getItem("koe-review-stats")!)).toEqual({ correct: 1, total: 1 });
+  expect(getDashboardStats().streakDays).toBe(1);
+});
+
+it("shows real Japanese review accuracy and one study day across dashboard reloads", () => {
+  startJapaneseReview();
+  fireEvent.keyDown(document.body, { key: "3" });
+  fireEvent.click(screen.getByRole("button", { name: "Reveal answer for 朝" }));
+  fireEvent.keyDown(document.body, { key: "1" });
+  expect(screen.getByText("Session Complete")).toBeInTheDocument();
+  expect(screen.getByText("50%")).toBeInTheDocument();
+  expect(JSON.parse(localStorage.getItem("koe-review-stats")!)).toEqual({ correct: 1, total: 2 });
+
+  cleanup();
+  resetStore();
+  resetStats();
+  render(<LanguageProvider><DashboardPage /></LanguageProvider>);
+  expect(screen.getByText("50%")).toBeInTheDocument();
+  expect(screen.getByText("1 day")).toBeInTheDocument();
+  expect(getDashboardStats("ja")).toMatchObject({ retention: 50, streakDays: 1 });
+  expect(getDashboardStats("es")).toMatchObject({ retention: 50, streakDays: 1 });
+  expect(JSON.parse(localStorage.getItem("koe-review-stats")!)).toEqual({ correct: 1, total: 2 });
+});
+
+it("advances a saved card even when its independent review stats write fails", () => {
+  const [park, morning] = startJapaneseReview();
+  const originalSetItem = Storage.prototype.setItem;
+  vi.spyOn(Storage.prototype, "setItem").mockImplementation(function (this: Storage, key, value) {
+    if (key === "koe-review-stats") throw new DOMException("Quota exceeded", "QuotaExceededError");
+    originalSetItem.call(this, key, value);
+  });
+  fireEvent.keyDown(document.body, { key: "3" });
+  expect(loadSrsState()[park].reps).toBe(1);
+  expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+  expect(screen.getByRole("button", { name: "Reveal answer for 朝" })).toHaveAttribute("aria-expanded", "false");
+  expect(getDashboardStats().retention).toBeNull();
+  expect(localStorage.getItem("koe-review-stats")).toBeNull();
+
+  vi.restoreAllMocks();
+  fireEvent.click(screen.getByRole("button", { name: "Reveal answer for 朝" }));
+  fireEvent.keyDown(document.body, { key: "1" });
+  expect(loadSrsState()[morning].reps).toBe(1);
+  expect(JSON.parse(localStorage.getItem("koe-review-stats")!)).toEqual({ correct: 0, total: 1 });
+  resetStats();
+  expect(getDashboardStats()).toMatchObject({ retention: 0, streakDays: 1 });
+});
+
+it("does not claim a streak day before the independent streak write succeeds", () => {
+  startJapaneseReview();
+  const originalSetItem = Storage.prototype.setItem;
+  vi.spyOn(Storage.prototype, "setItem").mockImplementation(function (this: Storage, key, value) {
+    if (key === "koe-streak") throw new DOMException("Quota exceeded", "QuotaExceededError");
+    originalSetItem.call(this, key, value);
+  });
+  fireEvent.keyDown(document.body, { key: "3" });
+  expect(getDashboardStats()).toMatchObject({ retention: 100, streakDays: 0 });
+  expect(localStorage.getItem("koe-streak")).toBeNull();
+  vi.restoreAllMocks();
+
+  fireEvent.click(screen.getByRole("button", { name: "Reveal answer for 朝" }));
+  fireEvent.keyDown(document.body, { key: "3" });
+  resetStats();
+  expect(getDashboardStats()).toMatchObject({ retention: 100, streakDays: 1 });
+  expect(JSON.parse(localStorage.getItem("koe-review-stats")!)).toEqual({ correct: 2, total: 2 });
 });

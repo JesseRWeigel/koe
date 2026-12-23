@@ -36,10 +36,13 @@ function loadReviewStats(): ReviewStats {
   }
 }
 
-function saveReviewStats(stats: ReviewStats): void {
+function saveReviewStats(stats: ReviewStats): boolean {
   try {
     localStorage.setItem(REVIEW_STATS_KEY, JSON.stringify(stats));
-  } catch {}
+    return true;
+  } catch {
+    return false;
+  }
 }
 
 function loadStreak(): StreakData {
@@ -52,10 +55,13 @@ function loadStreak(): StreakData {
   }
 }
 
-function saveStreak(data: StreakData): void {
+function saveStreak(data: StreakData): boolean {
   try {
     localStorage.setItem(STREAK_KEY, JSON.stringify(data));
-  } catch {}
+    return true;
+  } catch {
+    return false;
+  }
 }
 
 // In-memory cache loaded from localStorage
@@ -83,9 +89,13 @@ export function resetStats(): void {
 }
 
 export function recordReview(correct: boolean): void {
-  reviewsTotal++;
-  if (correct) reviewsCorrect++;
-  saveReviewStats({ correct: reviewsCorrect, total: reviewsTotal });
+  const next = { correct: reviewsCorrect + (correct ? 1 : 0), total: reviewsTotal + 1 };
+  // Progress metrics are best effort; the reviewed card is already saved.
+  // Only expose counts that were actually persisted.
+  if (saveReviewStats(next)) {
+    reviewsCorrect = next.correct;
+    reviewsTotal = next.total;
+  }
   updateStreak();
 }
 
@@ -106,13 +116,14 @@ function updateStreak(): void {
     yesterday.setDate(yesterday.getDate() - 1);
     const yesterdayStr = yesterday.toISOString().split("T")[0];
 
-    if (lastStudyDate === yesterdayStr || lastStudyDate === null) {
-      currentStreak++;
-    } else {
-      currentStreak = 1;
+    const next = {
+      lastStudyDate: today,
+      currentStreak: lastStudyDate === yesterdayStr || lastStudyDate === null ? currentStreak + 1 : 1,
+    };
+    if (saveStreak(next)) {
+      lastStudyDate = next.lastStudyDate;
+      currentStreak = next.currentStreak;
     }
-    lastStudyDate = today;
-    saveStreak({ lastStudyDate, currentStreak });
   }
 }
 

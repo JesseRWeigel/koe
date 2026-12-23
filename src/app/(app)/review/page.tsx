@@ -30,7 +30,8 @@ import {
   type VocabularyItem,
 } from "@/lib/vocabulary/store";
 import { useLanguage } from "@/lib/context/language-context";
-import type { Grade } from "ts-fsrs";
+import { Rating, type Grade } from "ts-fsrs";
+import { recordReview } from "@/lib/dashboard";
 
 function vocabToCard(item: VocabularyItem): VocabCard {
   return {
@@ -101,6 +102,8 @@ export default function ReviewPage() {
       return;
     }
     ratedSessions.current.add(state.session);
+    // Only count successfully saved ratings, using the session summary rule.
+    recordReview(rating !== Rating.Again);
     setState({ kind: "reviewing", session: result.session, revealed: false });
   }, [state]);
 
