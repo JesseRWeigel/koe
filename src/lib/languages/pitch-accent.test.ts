@@ -166,6 +166,23 @@ describe("pitch-accent", () => {
       expect(getPitchByPattern("nakadaka")).not.toContain(man);
     });
 
+    it.each([
+      ["お父さん", "おとうさん", "nakadaka", 2],
+      ["先生", "せんせい", "nakadaka", 3],
+      ["兄弟", "きょうだい", "atamadaka", 1],
+      ["言葉", "ことば", "odaka", 3],
+      ["切手", "きって", "heiban", 0],
+      ["お姉さん", "おねえさん", "nakadaka", 2],
+      ["海", "うみ", "atamadaka", 1],
+    ] as const)("teaches the verified pitch pattern for %s", (word, reading, pattern, accentPosition) => {
+      const entry = getPitchForWord(word);
+      expect(entry).toMatchObject({ word, reading, pattern, accentPosition });
+      expect(getPitchForWord(reading)).toBe(entry);
+      for (const group of ["heiban", "atamadaka", "nakadaka", "odaka"] as const) {
+        expect(getPitchByPattern(group).includes(entry!)).toBe(group === pattern);
+      }
+    });
+
     it("returns undefined for unknown words", () => {
       const entry = getPitchForWord("zzzzz");
       expect(entry).toBeUndefined();

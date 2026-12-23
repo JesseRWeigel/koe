@@ -172,6 +172,28 @@ describe("Pitch Page", () => {
     expect(vi.getTimerCount()).toBe(0);
   });
 
+  it.each([
+    ["おとうさん", "Nakadaka", [45, 15, 45, 45, 45, 45], "low", "Heiban"],
+    ["せんせい", "Nakadaka", [45, 15, 15, 45, 45], "low", "Heiban"],
+    ["きょうだい", "Atamadaka", [15, 45, 45, 45, 45], "low", "Heiban"],
+    ["ことば", "Odaka", [45, 15, 15, 45], "low", "Heiban"],
+    ["きって", "Heiban", [45, 15, 15, 15], "high", "Nakadaka"],
+    ["おねえさん", "Nakadaka", [45, 15, 45, 45, 45, 45], "low", "Odaka"],
+    ["うみ", "Atamadaka", [15, 45, 45], "low", "Odaka"],
+  ] as const)("renders the verified chart for %s with the correct filter", (reading, filter, heights, particle, otherFilter) => {
+    render(<PitchPage />);
+    const name = `Pitch diagram: ${reading}. Following particle が: ${particle}.`;
+    const actualHeights = () => Array.from(
+      screen.getByRole("img", { name }).querySelectorAll("circle"),
+      (dot) => Number(dot.getAttribute("cy")),
+    );
+    expect(actualHeights()).toEqual(heights);
+    fireEvent.click(screen.getByRole("button", { name: otherFilter }));
+    expect(screen.queryByRole("img", { name })).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: filter }));
+    expect(actualHeights()).toEqual(heights);
+  });
+
   it.each(["あたま", "おとこ"])("shows the fall after %s and groups it under Odaka", (reading) => {
     render(<PitchPage />);
 

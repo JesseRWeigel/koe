@@ -34,12 +34,10 @@ const pitchData: Omit<PitchEntry, "morae">[] = [
   // Heiban (flat) - accentPosition 0: LH...H
   { word: "桜", reading: "さくら", meaning: "cherry blossom", pattern: "heiban", accentPosition: 0 },
   { word: "友達", reading: "ともだち", meaning: "friend", pattern: "heiban", accentPosition: 0 },
-  { word: "お父さん", reading: "おとうさん", meaning: "father", pattern: "heiban", accentPosition: 0 },
-  { word: "先生", reading: "せんせい", meaning: "teacher", pattern: "heiban", accentPosition: 0 },
-  { word: "兄弟", reading: "きょうだい", meaning: "siblings", pattern: "heiban", accentPosition: 0 },
-  { word: "言葉", reading: "ことば", meaning: "word/language", pattern: "heiban", accentPosition: 0 },
   // はな (nose) has no fall, unlike はな (flower): https://yg.jpf.go.jp/wp-content/uploads/2021/06/wordlist_X.pdf#page=73
   { word: "鼻", reading: "はな", meaning: "nose", pattern: "heiban", accentPosition: 0 },
+  // NINJAL dictionary: https://mmsrv.ninjal.ac.jp/kamus/data/item1701.html
+  { word: "切手", reading: "きって", meaning: "postage stamp", pattern: "heiban", accentPosition: 0 },
 
   // Atamadaka (head-high) - accentPosition 1: HL...L
   { word: "命", reading: "いのち", meaning: "life", pattern: "atamadaka", accentPosition: 1 },
@@ -47,11 +45,19 @@ const pitchData: Omit<PitchEntry, "morae">[] = [
   { word: "箸", reading: "はし", meaning: "chopsticks", pattern: "atamadaka", accentPosition: 1 },
   { word: "猫", reading: "ねこ", meaning: "cat", pattern: "atamadaka", accentPosition: 1 },
   { word: "秋", reading: "あき", meaning: "autumn", pattern: "atamadaka", accentPosition: 1 },
+  // NINJAL dictionary: https://mmsrv.ninjal.ac.jp/kamus/data/item1966.html
+  { word: "兄弟", reading: "きょうだい", meaning: "siblings", pattern: "atamadaka", accentPosition: 1 },
+  // Japan Foundation Irodori Starter (L4): https://yg.jpf.go.jp/wp-content/uploads/2021/06/wordlist_X.pdf#page=12
+  { word: "海", reading: "うみ", meaning: "sea", pattern: "atamadaka", accentPosition: 1 },
 
   // Nakadaka (middle-high) - accentPosition N (2+): LH...HL
   { word: "卵", reading: "たまご", meaning: "egg", pattern: "nakadaka", accentPosition: 2 },
-  { word: "切手", reading: "きって", meaning: "postage stamp", pattern: "nakadaka", accentPosition: 2 },
-  { word: "お姉さん", reading: "おねえさん", meaning: "older sister", pattern: "nakadaka", accentPosition: 3 },
+  // Japan Foundation Irodori Elementary 1 (L17): https://yg.jpf.go.jp/wp-content/uploads/2021/06/wordlist_Y-1.pdf#page=55
+  { word: "お父さん", reading: "おとうさん", meaning: "father", pattern: "nakadaka", accentPosition: 2 },
+  // Japan Foundation Irodori Elementary 1 (L9): https://yg.jpf.go.jp/wp-content/uploads/2021/06/wordlist_Y-1.pdf#page=25
+  { word: "先生", reading: "せんせい", meaning: "teacher", pattern: "nakadaka", accentPosition: 3 },
+  // Japan Foundation Irodori Elementary 1 (L17): https://yg.jpf.go.jp/wp-content/uploads/2021/06/wordlist_Y-1.pdf#page=55
+  { word: "お姉さん", reading: "おねえさん", meaning: "older sister", pattern: "nakadaka", accentPosition: 2 },
 
   // Odaka (tail-high) - accentPosition = last mora: LH...H(L on particle)
   // Standard Tokyo はな↓: https://yg.jpf.go.jp/wp-content/uploads/2021/06/wordlist_X.pdf#page=65
@@ -63,7 +69,8 @@ const pitchData: Omit<PitchEntry, "morae">[] = [
   { word: "妹", reading: "いもうと", meaning: "younger sister", pattern: "odaka", accentPosition: 4 },
   { word: "弟", reading: "おとうと", meaning: "younger brother", pattern: "odaka", accentPosition: 4 },
   { word: "山", reading: "やま", meaning: "mountain", pattern: "odaka", accentPosition: 2 },
-  { word: "海", reading: "うみ", meaning: "sea", pattern: "odaka", accentPosition: 2 },
+  // Japan Foundation Irodori Elementary 1 (L2): https://yg.jpf.go.jp/wp-content/uploads/2021/06/wordlist_Y-1.pdf#page=7
+  { word: "言葉", reading: "ことば", meaning: "word/language", pattern: "odaka", accentPosition: 3 },
 ];
 
 const entries: PitchEntry[] = pitchData.map((item) => ({
