@@ -148,7 +148,8 @@ export function ImportDialog({
       open={open}
       onOpenChange={(nextOpen) => {
         setOpen(nextOpen);
-        if (!nextOpen) resetState();
+        if (nextOpen) setLanguageCode(defaultLanguage);
+        else resetState();
       }}
     >
       <DialogTrigger

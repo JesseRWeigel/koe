@@ -96,6 +96,11 @@ export function AddWordDialog({
 
   return (
     <Dialog open={open} onOpenChange={(nextOpen) => {
+      // A new draft belongs to the tab currently being studied. Keep a
+      // previously entered draft's language if the user closed it unsaved.
+      if (nextOpen && !word && !reading && !meaning && !tagsInput && partOfSpeech === "noun") {
+        setLanguageCode(defaultLanguage);
+      }
       setOpen(nextOpen);
       if (!nextOpen) setSaveFailed(false);
     }}>
