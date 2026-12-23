@@ -30,6 +30,44 @@ function seed() {
   return addWord({ ...entry, contextSentences: [...entry.contextSentences], tags: [...entry.tags] });
 }
 
+it("lets Japanese learners reopen every sentence captured from Reader without changing their deck", async () => {
+  const item = seed();
+  expect(saveReaderWord(item.word, "unused", "夕飯を食べる。", "ja")).toBe("saved");
+  // Simulate a real re-open of the vocabulary screen from durable storage.
+  resetStore();
+  const original = localStorage.getItem("koe-vocabulary");
+  const user = userEvent.setup();
+  render(<LanguageProvider><VocabularyList /></LanguageProvider>);
+  const summary = screen.getByText("Saved sentences (2)");
+  const details = summary.closest("details")!;
+  expect(details).not.toHaveAttribute("open");
+  await user.click(summary);
+  expect(details).toHaveAttribute("open");
+  for (const sentence of ["朝ご飯を食べる。", "夕飯を食べる。"]) {
+    const row = within(details).getByText(sentence);
+    expect(row).toBeVisible();
+    expect(row).toHaveAttribute("lang", "ja");
+  }
+  await user.click(summary);
+  expect(details).not.toHaveAttribute("open");
+  expect(localStorage.getItem("koe-vocabulary")).toBe(original);
+});
+
+it("does not offer empty sentence details or change other language cards", async () => {
+  addWord({ ...entry, contextSentences: [], tags: [] });
+  addWord({ ...entry, word: "comer", reading: null, languageCode: "es", contextSentences: ["Como una manzana."], tags: [] });
+  addWord({ ...entry, word: "beber", reading: null, languageCode: "pt-BR", contextSentences: ["Bebo água."], tags: [] });
+  const user = userEvent.setup();
+  render(<LanguageProvider><VocabularyList /></LanguageProvider>);
+  expect(screen.queryByText(/Saved sentences \(/)).not.toBeInTheDocument();
+  await user.click(screen.getByRole("tab", { name: "All" }));
+  expect(screen.getByText("comer")).toBeVisible();
+  expect(screen.getByText("beber")).toBeVisible();
+  expect(screen.queryByText(/Saved sentences \(/)).not.toBeInTheDocument();
+  expect(screen.queryByText("Como una manzana.")).not.toBeInTheDocument();
+  expect(screen.queryByText("Bebo água.")).not.toBeInTheDocument();
+});
+
 async function openEdit() {
   const user = userEvent.setup();
   render(<LanguageProvider><VocabularyList /></LanguageProvider>);

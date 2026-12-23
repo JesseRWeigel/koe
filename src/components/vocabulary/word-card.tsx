@@ -38,6 +38,9 @@ export function WordCard({ item, onEdit, onDelete, onDeleted, afterDeleteFocus }
   const [deleteFailed, setDeleteFailed] = useState(false);
   const cancelRef = useRef<HTMLButtonElement>(null);
   const deleted = useRef(false);
+  const savedSentences = item.languageCode === "ja" && Array.isArray(item.contextSentences)
+    ? item.contextSentences.filter((sentence) => typeof sentence === "string" && sentence.trim())
+    : [];
 
   const confirmDelete = () => {
     if (deleted.current) return;
@@ -122,6 +125,18 @@ export function WordCard({ item, onEdit, onDelete, onDeleted, afterDeleteFocus }
             </Badge>
           ))}
         </div>
+        {savedSentences.length > 0 && (
+          <details className="text-sm">
+            <summary className="min-h-9 cursor-pointer py-2 font-medium focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring rounded-sm">
+              Saved sentences ({savedSentences.length})
+            </summary>
+            <ul className="space-y-2 pl-4 list-disc [overflow-wrap:anywhere]">
+              {savedSentences.map((sentence, index) => (
+                <li key={`${index}:${sentence}`} lang="ja">{sentence}</li>
+              ))}
+            </ul>
+          </details>
+        )}
         {item.languageCode === "ja" && (
           <Link
             href={`/chat#practice=${encodeURIComponent(item.id)}`}
