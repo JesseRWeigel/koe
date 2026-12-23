@@ -21,8 +21,10 @@ function WordToken({ word, source }: {
   source?: { sentence: string; language: "ja" | "es" };
 }) {
   const [meaning, setMeaning] = React.useState("");
+  const [reading, setReading] = React.useState("");
   const [status, setStatus] = React.useState<ReturnType<typeof saveReaderWord>>();
   const meaningId = React.useId();
+  const readingId = React.useId();
   const trimmed = word.trim();
   if (!trimmed) return null;
 
@@ -42,9 +44,30 @@ function WordToken({ word, source }: {
             className="flex flex-col gap-2"
             onSubmit={(event) => {
               event.preventDefault();
-              setStatus(saveReaderWord(trimmed, meaning, source.sentence, source.language));
+              setStatus(saveReaderWord(trimmed, meaning, source.sentence, source.language, reading));
             }}
           >
+            {source.language === "ja" && (
+              <>
+                <label htmlFor={readingId}>Reading (optional)</label>
+                <input
+                  id={readingId}
+                  lang="ja"
+                  value={reading}
+                  autoComplete="off"
+                  spellCheck={false}
+                  placeholder="Kana reading"
+                  className="rounded border bg-background px-2 py-1"
+                  onChange={(event) => {
+                    setReading(event.target.value);
+                    setStatus(undefined);
+                  }}
+                />
+                <p className="text-xs text-muted-foreground">
+                  Existing readings are kept; missing readings can be filled.
+                </p>
+              </>
+            )}
             <label htmlFor={meaningId}>Meaning</label>
             <input
               id={meaningId}

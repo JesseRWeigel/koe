@@ -118,11 +118,13 @@ export function saveReaderWord(
   word: string,
   meaning: string,
   sentence: string,
-  languageCode: "ja" | "es"
+  languageCode: "ja" | "es",
+  reading?: string
 ): "saved" | "already-saved" | "invalid" | "unavailable" {
   word = word.trim();
   meaning = meaning.trim();
   sentence = sentence.trim();
+  const newReading = languageCode === "ja" ? reading?.trim() || null : null;
   if (!word || !meaning || !sentence) return "invalid";
 
   const key = (text: string) => text.trim().normalize("NFC").toLocaleLowerCase(languageCode);
@@ -142,7 +144,9 @@ export function saveReaderWord(
     (item) => item.languageCode === languageCode && key(item.word) === key(word)
   );
   const existing = current[index];
-  if (existing?.contextSentences.includes(sentence)) {
+  const hasSentence = existing?.contextSentences.includes(sentence);
+  const fillReading = Boolean(existing && !existing.reading && newReading);
+  if (hasSentence && !fillReading) {
     words = current;
     return "already-saved";
   }
@@ -151,7 +155,8 @@ export function saveReaderWord(
   if (existing) {
     next[index] = {
       ...existing,
-      contextSentences: [...existing.contextSentences, sentence],
+      reading: fillReading ? newReading : existing.reading,
+      contextSentences: hasSentence ? existing.contextSentences : [...existing.contextSentences, sentence],
     };
   } else {
     let id = generateId();
@@ -160,7 +165,7 @@ export function saveReaderWord(
       id,
       createdAt: new Date(),
       word,
-      reading: null,
+      reading: newReading,
       meaning,
       partOfSpeech: "expression",
       languageCode,

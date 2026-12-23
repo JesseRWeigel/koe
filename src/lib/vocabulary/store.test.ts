@@ -7,6 +7,7 @@ import {
   deleteWord,
   searchWords,
   resetStore,
+  saveReaderWord,
   type VocabularyItem,
 } from "./store";
 
@@ -315,5 +316,30 @@ describe("Vocabulary Store", () => {
       const parsed = JSON.parse(stored!);
       expect(parsed[0].meaning).toBe("to eat (updated)");
     });
+  });
+});
+
+describe("Japanese reader readings", () => {
+  test("fills a missing reading without duplicating an already-saved sentence", () => {
+    const original = addWord({ ...sampleWord, reading: null });
+    expect(saveReaderWord("食べる", "different gloss", original.contextSentences[0], "ja", "  たべる  ")).toBe("saved");
+    resetStore();
+    expect(getWords("ja")).toEqual([{ ...original, reading: "たべる" }]);
+    expect(saveReaderWord("食べる", "different gloss", original.contextSentences[0], "ja", "たべる")).toBe("already-saved");
+  });
+
+  test("keeps established readings and glosses when adding new contexts", () => {
+    const original = addWord(sampleWord);
+    expect(saveReaderWord("食べる", "unused gloss", "夕飯を食べる。", "ja", "べる")).toBe("saved");
+    resetStore();
+    expect(getWords("ja")).toEqual([{ ...original, contextSentences: [...original.contextSentences, "夕飯を食べる。"] }]);
+  });
+
+  test("keeps optional empty readings null and ignores readings for Spanish", () => {
+    expect(saveReaderWord("朝", "morning", "朝です。", "ja", "　 ")).toBe("saved");
+    expect(saveReaderWord("café", "coffee", "Un café.", "es", "いらない")).toBe("saved");
+    resetStore();
+    expect(getWords("ja")[0].reading).toBeNull();
+    expect(getWords("es")[0].reading).toBeNull();
   });
 });
