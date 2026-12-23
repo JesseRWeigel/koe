@@ -1,4 +1,5 @@
 import { getWords } from "@/lib/vocabulary/store";
+import { getDueVocabCards } from "@/lib/srs/srs-storage";
 import {
   loadConversationCount,
   saveConversationCount,
@@ -119,8 +120,8 @@ export function getDashboardStats(languageCode?: string): DashboardStats {
   const words = getWords(languageCode);
   const wordsLearned = words.length;
 
-  // All new words are due immediately for first review
-  const dueToday = wordsLearned;
+  // Use the same active deck and due-time rule as the Review page.
+  const dueToday = getDueVocabCards(words).length;
 
   const retention =
     reviewsTotal > 0
