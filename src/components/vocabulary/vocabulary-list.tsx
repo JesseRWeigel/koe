@@ -50,6 +50,8 @@ export function VocabularyList() {
   const languageFilter =
     activeTab === "all" ? undefined : (activeTab as LanguageCode);
 
+  const dialogLanguage = languageFilter ?? activeLanguage;
+
   const words = useMemo(() => {
     // revision is used to trigger re-computation
     void revision;
@@ -86,11 +88,11 @@ export function VocabularyList() {
         </div>
         <ImportDialog
           onImport={handleImport}
-          defaultLanguage={activeLanguage}
+          defaultLanguage={dialogLanguage}
         />
         <AddWordDialog
           onAdd={handleAdd}
-          defaultLanguage={activeLanguage}
+          defaultLanguage={dialogLanguage}
         />
       </div>
 

@@ -1,7 +1,7 @@
-import { cleanup, render, screen, waitFor, within } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
-import { LanguageProvider } from "@/lib/context/language-context";
+import { LanguageProvider, useLanguage } from "@/lib/context/language-context";
 import { addWord, editJapaneseWord, getWord, resetStore, saveReaderWord } from "@/lib/vocabulary/store";
 import { createNewCard } from "@/lib/srs";
 import { getDueVocabCards, updateSrsCardState } from "@/lib/srs/srs-storage";
@@ -239,4 +239,87 @@ it("keeps the confirmation open if the browser cannot delete a Japanese word, th
   expect(getWord(item.id)).toEqual(item);
   await user.click(remove);
   expect(getWord(item.id)).toBeUndefined();
+});
+
+function VocabularyWithLanguageSwitch() {
+  const { setLanguage } = useLanguage();
+  return <>
+    <button onClick={() => setLanguage("es")}>Study Spanish</button>
+    <button onClick={() => setLanguage("ja")}>Study Japanese</button>
+    <VocabularyList />
+  </>;
+}
+
+it("defaults new Add Word drafts to the current vocabulary tab, including Japanese after another language", async () => {
+  seed();
+  const user = userEvent.setup();
+  render(<LanguageProvider><VocabularyWithLanguageSwitch /></LanguageProvider>);
+  await user.click(screen.getByRole("button", { name: "Study Spanish" }));
+  expect(screen.getByRole("tab", { name: "Spanish" })).toHaveAttribute("aria-selected", "true");
+  // Complete a Spanish session, then inspect the Japanese deck without
+  // changing the global study language.
+  await user.click(screen.getByRole("button", { name: "Add Word" }));
+  const firstDialog = within(screen.getByRole("dialog"));
+  fireEvent.change(firstDialog.getByLabelText(/Word \*/i), { target: { value: "leer" } });
+  fireEvent.change(firstDialog.getByLabelText(/Meaning \*/i), { target: { value: "to read" } });
+  await user.click(firstDialog.getByRole("button", { name: "Add Word" }));
+  // A vocabulary tab is an explicit choice even when the global study language differs.
+  await user.click(screen.getByRole("tab", { name: "Japanese" }));
+  await user.click(screen.getByRole("button", { name: "Add Word" }));
+  const dialog = within(screen.getByRole("dialog"));
+  fireEvent.change(dialog.getByLabelText(/Word \*/i), { target: { value: "泳ぐ" } });
+  fireEvent.change(dialog.getByLabelText("Reading"), { target: { value: "およぐ" } });
+  fireEvent.change(dialog.getByLabelText(/Meaning \*/i), { target: { value: "to swim" } });
+  await user.click(dialog.getByRole("button", { name: "Add Word" }));
+  expect(JSON.parse(localStorage.getItem("koe-vocabulary")!)).toContainEqual(
+    expect.objectContaining({ word: "泳ぐ", reading: "およぐ", languageCode: "ja" })
+  );
+});
+
+it("uses the global study language for a fresh draft on the All vocabulary tab", async () => {
+  seed();
+  const user = userEvent.setup();
+  render(<LanguageProvider><VocabularyWithLanguageSwitch /></LanguageProvider>);
+  await user.click(screen.getByRole("button", { name: "Study Spanish" }));
+  await user.click(screen.getByRole("tab", { name: "All" }));
+  await user.click(screen.getByRole("button", { name: "Add Word" }));
+  const allDialog = within(screen.getByRole("dialog"));
+  fireEvent.change(allDialog.getByLabelText(/Word \*/i), { target: { value: "comer" } });
+  fireEvent.change(allDialog.getByLabelText(/Meaning \*/i), { target: { value: "to eat" } });
+  await user.click(allDialog.getByRole("button", { name: "Add Word" }));
+  const saved = JSON.parse(localStorage.getItem("koe-vocabulary")!);
+  expect(saved).toContainEqual(expect.objectContaining({ word: "comer", languageCode: "es", reading: null }));
+});
+
+it("defaults new Import sessions after switching to Japanese, keeping readings in that deck", async () => {
+  seed();
+  const user = userEvent.setup();
+  render(<LanguageProvider><VocabularyWithLanguageSwitch /></LanguageProvider>);
+  await user.click(screen.getByRole("button", { name: "Study Spanish" }));
+  await user.click(screen.getByRole("button", { name: "Import" }));
+  await user.keyboard("{Escape}");
+  await user.click(screen.getByRole("button", { name: "Study Japanese" }));
+  await user.click(screen.getByRole("button", { name: "Import" }));
+  const dialog = within(screen.getByRole("dialog"));
+  await user.upload(dialog.getByLabelText(/choose a/i), new File(["泳ぐ\tおよぐ\tto swim"], "vocab.tsv"));
+  await user.click(await dialog.findByRole("button", { name: "Import 1 words" }));
+  const saved = JSON.parse(localStorage.getItem("koe-vocabulary")!);
+  expect(saved).toContainEqual(expect.objectContaining({ word: "泳ぐ", reading: "およぐ", languageCode: "ja" }));
+  expect(saved).not.toContainEqual(expect.objectContaining({ word: "泳ぐ", languageCode: "es" }));
+});
+
+it("preserves the language and contents of an unsaved Japanese draft when reopening on another tab", async () => {
+  seed();
+  const user = userEvent.setup();
+  render(<LanguageProvider><VocabularyWithLanguageSwitch /></LanguageProvider>);
+  await user.click(screen.getByRole("button", { name: "Add Word" }));
+  const dialog = within(screen.getByRole("dialog"));
+  fireEvent.change(dialog.getByLabelText(/Word \*/i), { target: { value: "読む" } });
+  fireEvent.change(dialog.getByLabelText("Reading"), { target: { value: "よむ" } });
+  await user.keyboard("{Escape}");
+  await user.click(screen.getByRole("button", { name: "Study Spanish" }));
+  await user.click(screen.getByRole("button", { name: "Add Word" }));
+  const reopened = within(screen.getByRole("dialog"));
+  expect(reopened.getByLabelText(/Word \*/i)).toHaveValue("読む");
+  expect(reopened.getByLabelText("Reading")).toHaveValue("よむ");
 });
