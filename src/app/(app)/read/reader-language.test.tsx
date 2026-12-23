@@ -269,3 +269,25 @@ it("keeps Japanese words whole across hard wraps without joining Latin text or p
   await user.click(within(dialog).getByRole("button", { name: "Save to vocabulary" }));
   expect(getWords("ja")).toMatchObject([{ word: "公園", meaning: "park", contextSentences: ["猫が公園にいます。"] }]);
 });
+
+it("saves a Japanese reading directly from the generated passage", async () => {
+  localStorage.setItem("koe-language", "ja");
+  vi.stubGlobal("fetch", vi.fn(async () => new Response("近所の公園\n猫が公園にいます。")));
+  render(<LanguageProvider><ReadPage /></LanguageProvider>);
+  const user = userEvent.setup();
+  await user.click(screen.getByRole("button", { name: "Daily Life" }));
+  await screen.findByRole("button", { name: "Choose a different topic" });
+  await user.click(within(screen.getByRole("article")).getByRole("button", { name: "公園" }));
+  const dialog = within(await screen.findByRole("dialog"));
+  const reading = dialog.getByLabelText("Reading (optional)");
+  expect(reading).toHaveAttribute("lang", "ja");
+  fireEvent.change(reading, { target: { value: "  こうえん  " } });
+  fireEvent.change(dialog.getByLabelText("Meaning"), { target: { value: "park" } });
+  await user.click(dialog.getByRole("button", { name: "Save to vocabulary" }));
+  expect(dialog.getByRole("status")).toHaveTextContent("Saved with its sentence.");
+  resetStore();
+  expect(getWords("ja")).toMatchObject([{
+    word: "公園", reading: "こうえん", meaning: "park", contextSentences: ["猫が公園にいます。"],
+  }]);
+  expect(getDueVocabCards(getWords("ja"))[0].reading).toBe("こうえん");
+});

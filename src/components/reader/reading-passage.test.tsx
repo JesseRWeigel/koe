@@ -22,6 +22,7 @@ describe("Spanish reader vocabulary handoff", () => {
       .toBe("¿Dónde está el café? El museo está lejos.");
     await user.click(screen.getByRole("button", { name: "café" }));
     const form = screen.getByRole("dialog");
+    expect(within(form).queryByLabelText("Reading (optional)")).not.toBeInTheDocument();
     await user.type(within(form).getByLabelText("Meaning"), "coffee");
     await user.click(within(form).getByRole("button", { name: "Save to vocabulary" }));
     expect(within(form).getByRole("status")).toHaveTextContent("Saved with its sentence.");
