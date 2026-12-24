@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useCallback, useEffect, useRef } from "react";
+import { useState, useCallback, useEffect, useRef, useSyncExternalStore } from "react";
 import { Volume2Icon, VolumeXIcon } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { speak, stop, isSupported } from "@/lib/audio";
@@ -9,6 +9,11 @@ import type { LanguageCode } from "@/lib/languages";
 // Browser speech is shared by the examples. Only the current owner can stop it.
 type Playback = { release: (updateUi?: boolean) => void };
 let activePlayback: Playback | undefined;
+
+// Browser API availability is static. The first hydration render must agree
+// with the server, where speech synthesis is unavailable.
+const subscribeToSpeechSupport = () => () => {};
+const getServerSpeechSupport = () => false;
 
 interface PlayButtonProps {
   text: string;
@@ -28,7 +33,11 @@ export function PlayButton({
   describedBy,
 }: PlayButtonProps) {
   const [isPlaying, setIsPlaying] = useState(false);
-  const supported = isSupported();
+  const supported = useSyncExternalStore(
+    subscribeToSpeechSupport,
+    isSupported,
+    getServerSpeechSupport,
+  );
 
   const playbackRef = useRef<Playback | undefined>(undefined);
 
