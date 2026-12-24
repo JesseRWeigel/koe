@@ -140,3 +140,25 @@ it("does not claim a streak day before the independent streak write succeeds", (
   expect(getDashboardStats()).toMatchObject({ retention: 100, streakDays: 1 });
   expect(JSON.parse(localStorage.getItem("koe-review-stats")!)).toEqual({ correct: 2, total: 2 });
 });
+
+it("preserves all saved Japanese review progress when SRS storage becomes unreadable", () => {
+  const [park, morning] = startJapaneseReview();
+  fireEvent.keyDown(document.body, { key: "3" });
+  fireEvent.click(screen.getByRole("button", { name: "Reveal answer for 朝" }));
+  const original = localStorage.getItem(SRS_STORAGE_KEY);
+  const getItem = Storage.prototype.getItem;
+  const spy = vi.spyOn(Storage.prototype, "getItem").mockImplementation(function (this: Storage, key: string) {
+    if (key === SRS_STORAGE_KEY) throw new DOMException("Denied", "SecurityError");
+    return getItem.call(this, key);
+  });
+  fireEvent.keyDown(document.body, { key: "3" });
+  spy.mockRestore();
+  expect(screen.getByRole("alert")).toHaveTextContent(/could not save.*try again/i);
+  expect(localStorage.getItem(SRS_STORAGE_KEY)).toBe(original);
+  expect(JSON.parse(localStorage.getItem("koe-review-stats")!)).toEqual({ correct: 1, total: 1 });
+  fireEvent.keyDown(document.body, { key: "3" });
+  expect(screen.getByText("Session Complete")).toBeInTheDocument();
+  expect(loadSrsState()[park].reps).toBe(1);
+  expect(loadSrsState()[morning].reps).toBe(1);
+  expect(JSON.parse(localStorage.getItem("koe-review-stats")!)).toEqual({ correct: 2, total: 2 });
+});
