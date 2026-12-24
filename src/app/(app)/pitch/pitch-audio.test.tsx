@@ -1,5 +1,7 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 import { act, cleanup, render, screen, fireEvent, within } from "@testing-library/react";
+import { hydrateRoot } from "react-dom/client";
+import { renderToString } from "react-dom/server";
 import PitchPage from "./page";
 import { getPitchByPattern, getPitchEntries } from "@/lib/languages/pitch-accent";
 
@@ -83,6 +85,42 @@ describe("Pitch Page", () => {
 
     expect(results).toHaveTextContent(`${getPitchEntries().length} examples`);
     expect(within(filters).getAllByRole("button", { pressed: true })).toEqual([all]);
+  });
+
+  it.each([true, false])("hydrates the pitch examples with browser speech support %s", async (supported) => {
+    vi.useRealTimers();
+    // Simulate the server snapshot before hydrating the actual page in jsdom.
+    Object.defineProperty(window, "speechSynthesis", {
+      value: undefined,
+      writable: true,
+      configurable: true,
+    });
+    const container = document.createElement("div");
+    container.innerHTML = renderToString(<PitchPage />);
+    document.body.appendChild(container);
+    expect(within(container).queryAllByRole("button", { name: "Play audio" })).toHaveLength(0);
+
+    Object.defineProperty(window, "speechSynthesis", {
+      value: supported ? mockSynthesis : undefined,
+      writable: true,
+      configurable: true,
+    });
+    const errors: unknown[] = [];
+    let root: ReturnType<typeof hydrateRoot> | undefined;
+    try {
+      await act(async () => {
+        root = hydrateRoot(container, <PitchPage />, {
+          onRecoverableError: (error) => errors.push(error),
+        });
+      });
+      expect(errors).toEqual([]);
+      expect(within(container).queryAllByRole("button", { name: "Play audio" }))
+        .toHaveLength(supported ? getPitchEntries().length : 0);
+      expect(within(container).getByRole("button", { name: "All" })).toHaveAttribute("aria-pressed", "true");
+    } finally {
+      await act(async () => { root?.unmount(); });
+      container.remove();
+    }
   });
 
   it("renders a play button for each pitch example", () => {
