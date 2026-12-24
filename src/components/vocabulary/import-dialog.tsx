@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useCallback } from "react";
+import { useState, useCallback, useRef } from "react";
 import {
   Dialog,
   DialogContent,
@@ -62,8 +62,13 @@ export function ImportDialog({
   const [importedCount, setImportedCount] = useState<number | null>(null);
   const [fileName, setFileName] = useState<string>("");
   const [saveFailed, setSaveFailed] = useState(false);
+  const [readStatus, setReadStatus] = useState<"idle" | "reading" | "error">("idle");
+  const readRevision = useRef(0);
 
   const resetState = useCallback(() => {
+    // Closing a dialog invalidates any outstanding file reads.
+    readRevision.current += 1;
+    setReadStatus("idle");
     setCards([]);
     setColumnMappings([]);
     setLanguageCode(defaultLanguage);
@@ -76,31 +81,50 @@ export function ImportDialog({
     const file = e.target.files?.[0];
     if (!file) return;
 
+    // A replacement must never leave the previous deck importable while its
+    // read is pending, even when reads complete in a different order.
+    const revision = ++readRevision.current;
+    setReadStatus("reading");
+    setCards([]);
+    setColumnMappings([]);
     setImportedCount(null);
     setSaveFailed(false);
     setFileName(file.name);
+    // Allow retrying the same file after a failed read.
+    e.target.value = "";
 
     const reader = new FileReader();
+    const fail = () => {
+      if (revision === readRevision.current) setReadStatus("error");
+    };
+    reader.onerror = fail;
+    reader.onabort = fail;
     reader.onload = (event) => {
-      const text = event.target?.result as string;
-      const parsed = parseAnkiExport(text);
-      setCards(parsed);
-
-      // Auto-assign column mappings based on column count
-      if (parsed.length > 0) {
-        const colCount = parsed[0].fields.length;
+      if (revision !== readRevision.current) return;
+      try {
+        const text = event.target?.result;
+        if (typeof text !== "string") {
+          fail();
+          return;
+        }
+        const parsed = parseAnkiExport(text);
+        const colCount = parsed[0]?.fields.length ?? 0;
         const mappings: string[] = new Array(colCount).fill("skip");
         if (colCount >= 1) mappings[0] = "word";
-        if (colCount >= 2) mappings[1] = "reading";
+        if (colCount >= 2) mappings[1] = colCount === 2 ? "meaning" : "reading";
         if (colCount >= 3) mappings[2] = "meaning";
-        // If only 2 columns, second is meaning not reading
-        if (colCount === 2) {
-          mappings[1] = "meaning";
-        }
+        setCards(parsed);
         setColumnMappings(mappings);
+        setReadStatus("idle");
+      } catch {
+        fail();
       }
     };
-    reader.readAsText(file);
+    try {
+      reader.readAsText(file);
+    } catch {
+      fail();
+    }
   };
 
   const handleColumnMapping = (index: number, value: string | null) => {
@@ -128,7 +152,7 @@ export function ImportDialog({
 
   const handleImport = () => {
     const mapping = buildMapping();
-    if (!mapping) return;
+    if (!mapping || readStatus !== "idle") return;
 
     const items = mapToVocabulary(cards, mapping, languageCode);
     if (!onImport(items)) {
@@ -276,6 +300,15 @@ export function ImportDialog({
             </div>
           )}
 
+          {readStatus === "reading" && (
+            <p role="status" className="text-sm text-muted-foreground">Reading file…</p>
+          )}
+          {readStatus === "error" && (
+            <p role="alert" className="text-sm text-destructive">
+              Could not read this file. Choose it again or select a different file.
+            </p>
+          )}
+
           {saveFailed && <p role="alert" className="text-sm text-destructive">
             Could not save these words. Try again.
           </p>}
@@ -294,7 +327,7 @@ export function ImportDialog({
           {importedCount === null ? (
             <Button
               onClick={handleImport}
-              disabled={!mapping || cards.length === 0}
+              disabled={readStatus !== "idle" || !mapping || cards.length === 0}
             >
               Import {cards.length > 0 ? `${cards.length} words` : ""}
             </Button>
