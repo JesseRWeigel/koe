@@ -9,25 +9,34 @@ export type SrsStateMap = Record<string, Card>;
 /**
  * Load all SRS card states from localStorage.
  */
-export function loadSrsState(): SrsStateMap {
+function readSrsState(): SrsStateMap | undefined {
   try {
     const raw = localStorage.getItem(SRS_STORAGE_KEY);
-    if (!raw) return {};
-    const parsed = JSON.parse(raw);
+    if (raw === null) return {};
+    const parsed: unknown = JSON.parse(raw);
+    if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) return undefined;
     // Rehydrate Date fields
-    const result: SrsStateMap = {};
+    const entries: Array<[string, Card]> = [];
     for (const [id, card] of Object.entries(parsed)) {
+      if (!card || typeof card !== "object" || Array.isArray(card)) return undefined;
       const c = card as Card & { due: string; last_review: string | null };
-      result[id] = {
+      if (typeof c.due !== "string" || !Number.isFinite(Date.parse(c.due))) return undefined;
+      if (c.last_review != null && (typeof c.last_review !== "string" || !Number.isFinite(Date.parse(c.last_review)))) return undefined;
+      entries.push([id, {
         ...c,
         due: new Date(c.due),
         last_review: c.last_review ? new Date(c.last_review) : null,
-      } as Card;
+      } as Card]);
     }
-    return result;
+    return Object.fromEntries(entries);
   } catch {
-    return {};
+    return undefined;
   }
+}
+
+/** Read-only callers retain their empty-state fallback. Writes must not. */
+export function loadSrsState(): SrsStateMap {
+  return readSrsState() ?? {};
 }
 
 /**
@@ -55,9 +64,10 @@ export function getSrsCardState(vocabId: string): Card {
  * Update and persist the SRS card state for a specific vocabulary item.
  */
 export function updateSrsCardState(vocabId: string, card: Card): boolean {
-  const state = loadSrsState();
-  state[vocabId] = card;
-  return saveSrsState(state);
+  const state = readSrsState();
+  // An unavailable or malformed store must not be replaced by one rating.
+  if (!state) return false;
+  return saveSrsState({ ...state, [vocabId]: card });
 }
 
 /**

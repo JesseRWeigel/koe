@@ -1,4 +1,4 @@
-import { describe, it, expect, beforeEach, vi } from "vitest";
+import { describe, it, expect, beforeEach, afterEach, vi } from "vitest";
 import {
   loadSrsState,
   saveSrsState,
@@ -31,6 +31,8 @@ describe("SRS Storage", () => {
   beforeEach(() => {
     localStorage.clear();
   });
+
+  afterEach(() => vi.restoreAllMocks());
 
   describe("loadSrsState / saveSrsState", () => {
     it("returns empty object when nothing is stored", () => {
@@ -78,6 +80,29 @@ describe("SRS Storage", () => {
       const loaded = loadSrsState();
       expect(loaded["vocab-1"]).toBeDefined();
     });
+
+    it("never overwrites durable SRS cards when reading storage fails", () => {
+      updateSrsCardState("existing", createNewCard());
+      const original = localStorage.getItem(SRS_STORAGE_KEY);
+      const getItem = Storage.prototype.getItem;
+      const spy = vi.spyOn(Storage.prototype, "getItem").mockImplementation(function (this: Storage, key: string) {
+        if (key === SRS_STORAGE_KEY) throw new DOMException("Denied", "SecurityError");
+        return getItem.call(this, key);
+      });
+      expect(updateSrsCardState("new", createNewCard())).toBe(false);
+      spy.mockRestore();
+      expect(localStorage.getItem(SRS_STORAGE_KEY)).toBe(original);
+      expect(updateSrsCardState("new", createNewCard())).toBe(true);
+      expect(Object.keys(loadSrsState())).toEqual(["existing", "new"]);
+    });
+
+    it.each(["not-json", "null", "[]", "42", "false", '{"damaged":{"due":"bad-date"}}'])(
+      "does not overwrite unreadable or malformed persisted SRS data %s", (raw) => {
+        localStorage.setItem(SRS_STORAGE_KEY, raw);
+        expect(updateSrsCardState("new", createNewCard())).toBe(false);
+        expect(localStorage.getItem(SRS_STORAGE_KEY)).toBe(raw);
+      }
+    );
 
     it("preserves other cards when updating one", () => {
       const card1 = createNewCard();
