@@ -12,6 +12,7 @@ import {
   getWords,
   deleteWord,
   searchWords,
+  subscribeToVocabularyChanges,
   type NewVocabularyItem,
 } from "@/lib/vocabulary/store";
 import { type LanguageCode, LANGUAGE_LIST } from "@/lib/languages";
@@ -31,6 +32,11 @@ export function VocabularyList() {
   useEffect(() => {
     setActiveTab(activeLanguage);
   }, [activeLanguage]);
+
+  // Refresh from durable storage on mount and cross-tab changes. Local
+  // writes still use the explicit callbacks so deletion focus is restored
+  // before a card is removed.
+  useEffect(() => subscribeToVocabularyChanges(() => setRevision((r) => r + 1)), []);
 
   // Auto-seed vocabulary for languages that have seed data
   useEffect(() => {
@@ -148,3 +154,4 @@ export function VocabularyList() {
     </div>
   );
 }
+

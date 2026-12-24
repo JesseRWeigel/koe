@@ -361,3 +361,63 @@ it("preserves the language and contents of an unsaved Japanese draft when reopen
   expect(reopened.getByLabelText(/Word \*/i)).toHaveValue("読む");
   expect(reopened.getByLabelText("Reading")).toHaveValue("よむ");
 });
+
+function publishExternalVocabulary(items: unknown[]) {
+  const key = "koe-vocabulary";
+  const oldValue = localStorage.getItem(key);
+  const newValue = JSON.stringify(items);
+  localStorage.setItem(key, newValue);
+  fireEvent(window, new StorageEvent("storage", { key, oldValue, newValue, storageArea: localStorage }));
+  return newValue;
+}
+
+it("shows cross-tab Reader saves and edits immediately without losing the current kana search or other languages", async () => {
+  const original = seed();
+  const spanish = addWord({ ...original, word: "comer", reading: null, languageCode: "es" });
+  const portuguese = addWord({ ...original, word: "comer", reading: null, languageCode: "pt-BR" });
+  const user = userEvent.setup();
+  render(<LanguageProvider><VocabularyList /></LanguageProvider>);
+  await user.type(screen.getByPlaceholderText("Search words or meanings..."), "およぐ");
+  expect(screen.queryByText("泳ぐ")).not.toBeInTheDocument();
+  const swimmer = { ...original, id: "reader-from-other-tab", word: "泳ぐ", reading: "オヨグ", meaning: "to swim", contextSentences: ["海で泳ぐ。"] };
+  const durable = publishExternalVocabulary([original, spanish, portuguese, swimmer]);
+  expect(screen.getByText("泳ぐ")).toBeVisible();
+  expect(screen.getByText("to swim")).toBeVisible();
+  expect(screen.getByRole("tab", { name: "Japanese" })).toHaveAttribute("aria-selected", "true");
+  expect(screen.getByPlaceholderText("Search words or meanings...")).toHaveValue("およぐ");
+  expect(localStorage.getItem("koe-vocabulary")).toBe(durable);
+  const edited = publishExternalVocabulary([original, spanish, portuguese, { ...swimmer, meaning: "to go swimming" }]);
+  expect(screen.getByText("to go swimming")).toBeVisible();
+  expect(localStorage.getItem("koe-vocabulary")).toBe(edited);
+  publishExternalVocabulary([original, spanish, portuguese]);
+  expect(screen.queryByText("泳ぐ")).not.toBeInTheDocument();
+  await user.clear(screen.getByPlaceholderText("Search words or meanings..."));
+  await user.click(screen.getByRole("tab", { name: "All" }));
+  expect(screen.getAllByText("comer")).toHaveLength(2);
+});
+
+it("refreshes a reopened deck after another tab wrote while it was unmounted", () => {
+  const original = seed();
+  const first = render(<LanguageProvider><VocabularyList /></LanguageProvider>);
+  first.unmount();
+  const external = { ...original, id: "reader-offscreen", word: "読む", reading: "よむ" };
+  const durable = JSON.stringify([original, external]);
+  localStorage.setItem("koe-vocabulary", durable);
+  render(<LanguageProvider><VocabularyList /></LanguageProvider>);
+  expect(screen.getByText("読む")).toBeVisible();
+  expect(localStorage.getItem("koe-vocabulary")).toBe(durable);
+});
+
+it("retains an open Japanese edit draft and rejects a conflicting external edit", async () => {
+  const original = seed();
+  const { user, dialog } = await openEdit();
+  await user.clear(dialog.getByLabelText("Meaning"));
+  await user.type(dialog.getByLabelText("Meaning"), "my unsaved draft");
+  const durable = publishExternalVocabulary([{ ...original, meaning: "other tab edit" }]);
+  expect(dialog.getByLabelText("Meaning")).toHaveValue("my unsaved draft");
+  await user.click(dialog.getByRole("button", { name: "Save changes" }));
+  expect(dialog.getByRole("alert")).toHaveTextContent(/changed in another tab/i);
+  expect(dialog.getByLabelText("Meaning")).toHaveValue("my unsaved draft");
+  expect(localStorage.getItem("koe-vocabulary")).toBe(durable);
+});
+
