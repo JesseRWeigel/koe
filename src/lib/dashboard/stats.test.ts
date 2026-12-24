@@ -1,4 +1,4 @@
-import { describe, test, expect, beforeEach } from "vitest";
+import { describe, test, expect, beforeEach, vi, afterEach } from "vitest";
 import {
   getDashboardStats,
   recordReview,
@@ -12,6 +12,44 @@ describe("Dashboard Stats", () => {
     localStorage.clear();
     resetStore();
     resetStats();
+  });
+
+  afterEach(() => vi.restoreAllMocks());
+
+  test("reads the latest persisted metrics before recording another tab's review", () => {
+    localStorage.setItem("koe-review-stats", JSON.stringify({ correct: 2, total: 3 }));
+    localStorage.setItem("koe-streak", JSON.stringify({
+      lastStudyDate: new Date().toISOString().split("T")[0], currentStreak: 7,
+    }));
+    expect(getDashboardStats("ja")).toMatchObject({ retention: 66.67, streakDays: 7 });
+    // A second tab can change the durable count again after this read.
+    localStorage.setItem("koe-review-stats", JSON.stringify({ correct: 3, total: 4 }));
+    recordReview(false);
+    expect(JSON.parse(localStorage.getItem("koe-review-stats")!)).toEqual({ correct: 3, total: 5 });
+    expect(getDashboardStats("ja")).toMatchObject({ retention: 60, streakDays: 7 });
+  });
+
+  test("does not overwrite persisted review metrics when their read is denied", () => {
+    const previous = JSON.stringify({ correct: 4, total: 5 });
+    localStorage.setItem("koe-review-stats", previous);
+    const getItem = Storage.prototype.getItem;
+    const spy = vi.spyOn(Storage.prototype, "getItem").mockImplementation(function (this: Storage, key) {
+      if (key === "koe-review-stats") throw new DOMException("Denied", "SecurityError");
+      return getItem.call(this, key);
+    });
+    expect(() => recordReview(true)).not.toThrow();
+    spy.mockRestore();
+    expect(localStorage.getItem("koe-review-stats")).toBe(previous);
+  });
+
+  test("does not crash or erase malformed stored metrics", () => {
+    localStorage.setItem("koe-review-stats", "null");
+    localStorage.setItem("koe-streak", "{}");
+    expect(() => resetStats()).not.toThrow();
+    expect(() => recordReview(true)).not.toThrow();
+    expect(getDashboardStats("ja")).toMatchObject({ retention: null, streakDays: 0 });
+    expect(localStorage.getItem("koe-review-stats")).toBe("null");
+    expect(localStorage.getItem("koe-streak")).toBe("{}");
   });
 
   test("returns zero stats when no data", () => {
