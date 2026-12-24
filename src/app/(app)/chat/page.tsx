@@ -17,18 +17,22 @@ import { recordConversation } from "@/lib/dashboard/stats";
 import { useLanguage } from "@/lib/context/language-context";
 import { codeToLanguage, languageToCode } from "@/lib/languages";
 
-import { getWord } from "@/lib/vocabulary/store";
+import { getStoredWord, subscribeToVocabularyChanges } from "@/lib/vocabulary/store";
 
 // This is a local reference to a saved word; the prompt is never sent on mount.
 function readPracticeWord(): string | null {
   const id = new URLSearchParams(window.location.hash.slice(1)).get("practice");
-  const item = id ? getWord(id) : undefined;
+  const item = id ? getStoredWord(id) : undefined;
   return item?.languageCode === "ja" ? item.word : null;
 }
 
 function subscribeToPracticeWord(onChange: () => void): () => void {
   window.addEventListener("hashchange", onChange);
-  return () => window.removeEventListener("hashchange", onChange);
+  const unsubscribeVocabulary = subscribeToVocabularyChanges(onChange);
+  return () => {
+    window.removeEventListener("hashchange", onChange);
+    unsubscribeVocabulary();
+  };
 }
 
 function extractText(message: UIMessage): string {

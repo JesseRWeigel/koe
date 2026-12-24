@@ -204,6 +204,11 @@ export function getWord(id: string): VocabularyItem | undefined {
   return words.find((w) => w.id === id);
 }
 
+// References opened outside Vocabulary must not depend on a tab's cached list.
+export function getStoredWord(id: string): VocabularyItem | undefined {
+  return loadFromStorage().find((w) => w.id === id);
+}
+
 export function updateWord(
   id: string,
   updates: Partial<Omit<VocabularyItem, "id" | "createdAt">>
