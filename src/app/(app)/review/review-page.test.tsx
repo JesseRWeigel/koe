@@ -2,11 +2,12 @@ import { StrictMode } from "react";
 import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, expect, it, vi } from "vitest";
 import { LanguageProvider } from "@/lib/context/language-context";
-import { loadSrsState, SRS_STORAGE_KEY } from "@/lib/srs/srs-storage";
+import { loadSrsState, SRS_STORAGE_KEY, updateSrsCardState } from "@/lib/srs/srs-storage";
 import { resetStore, saveReaderWord, getWords } from "@/lib/vocabulary/store";
-import { getDashboardStats, resetStats } from "@/lib/dashboard";
+import { getDashboardStats, resetStats, recordReview } from "@/lib/dashboard";
 import DashboardPage from "../dashboard/page";
 import ReviewPage from "./page";
+import { createNewCard } from "@/lib/srs/engine";
 
 vi.mock("next/navigation", () => ({ useRouter: () => ({ push: vi.fn() }) }));
 vi.mock("@/components/ui/sidebar", () => ({ SidebarTrigger: () => null }));
@@ -160,5 +161,39 @@ it("preserves all saved Japanese review progress when SRS storage becomes unread
   expect(screen.getByText("Session Complete")).toBeInTheDocument();
   expect(loadSrsState()[park].reps).toBe(1);
   expect(loadSrsState()[morning].reps).toBe(1);
+  expect(JSON.parse(localStorage.getItem("koe-review-stats")!)).toEqual({ correct: 2, total: 2 });
+});
+
+it("does not overwrite or double-count a Japanese card already rated by another tab", () => {
+  const [park, morning] = startJapaneseReview();
+  const external = { ...createNewCard(), reps: 1, due: new Date("2099-01-01"), last_review: new Date() };
+  updateSrsCardState(park, external);
+  recordReview(true);
+  const durable = localStorage.getItem(SRS_STORAGE_KEY);
+  fireEvent.keyDown(document.body, { key: "1" });
+  expect(localStorage.getItem(SRS_STORAGE_KEY)).toBe(durable);
+  expect(JSON.parse(localStorage.getItem("koe-review-stats")!)).toEqual({ correct: 1, total: 1 });
+  expect(screen.getByRole("alert")).toHaveTextContent(/changed.*another tab/i);
+  fireEvent.click(screen.getByRole("button", { name: "Refresh review" }));
+  fireEvent.click(screen.getByRole("button", { name: "Reveal answer for 朝" }));
+  fireEvent.keyDown(document.body, { key: "3" });
+  expect(loadSrsState()[park].due.toISOString()).toBe(external.due.toISOString());
+  expect(loadSrsState()[morning].reps).toBe(1);
+  expect(JSON.parse(localStorage.getItem("koe-review-stats")!)).toEqual({ correct: 2, total: 2 });
+});
+
+it("preserves another tab's distinct card while saving this Japanese card", () => {
+  const [park, morning] = startJapaneseReview();
+  const external = { ...createNewCard(), reps: 1, due: new Date("2099-01-01"), last_review: new Date() };
+  updateSrsCardState(morning, external);
+  recordReview(true);
+  fireEvent.keyDown(document.body, { key: "3" });
+  expect(loadSrsState()[park].reps).toBe(1);
+  expect(loadSrsState()[morning].due.toISOString()).toBe(external.due.toISOString());
+  expect(JSON.parse(localStorage.getItem("koe-review-stats")!)).toEqual({ correct: 2, total: 2 });
+  fireEvent.click(screen.getByRole("button", { name: "Reveal answer for 朝" }));
+  fireEvent.keyDown(document.body, { key: "1" });
+  expect(screen.getByRole("alert")).toHaveTextContent(/changed.*another tab/i);
+  expect(loadSrsState()[morning].due.toISOString()).toBe(external.due.toISOString());
   expect(JSON.parse(localStorage.getItem("koe-review-stats")!)).toEqual({ correct: 2, total: 2 });
 });

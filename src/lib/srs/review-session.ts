@@ -12,6 +12,7 @@ export interface VocabCard {
   meaning: string;
   exampleSentence: string;
   srsCard: Card;
+  persistedSrsCard?: Card;
 }
 
 export interface CompletedReview {
