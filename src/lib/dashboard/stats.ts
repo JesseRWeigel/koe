@@ -26,13 +26,21 @@ interface StreakData {
   currentStreak: number;
 }
 
-function loadReviewStats(): ReviewStats {
+function isCount(value: unknown): value is number {
+  return typeof value === "number" && Number.isSafeInteger(value) && value >= 0;
+}
+
+// A failed read or invalid payload is not equivalent to an empty store.
+// Never overwrite unreadable metrics with a new zero-based counter.
+function loadReviewStats(): ReviewStats | undefined {
   try {
     const raw = localStorage.getItem(REVIEW_STATS_KEY);
-    if (!raw) return { correct: 0, total: 0 };
-    return JSON.parse(raw) as ReviewStats;
+    if (raw === null) return { correct: 0, total: 0 };
+    const stats = JSON.parse(raw);
+    if (!stats || !isCount(stats.correct) || !isCount(stats.total) || stats.correct > stats.total) return undefined;
+    return { correct: stats.correct, total: stats.total };
   } catch {
-    return { correct: 0, total: 0 };
+    return undefined;
   }
 }
 
@@ -45,13 +53,20 @@ function saveReviewStats(stats: ReviewStats): boolean {
   }
 }
 
-function loadStreak(): StreakData {
+function loadStreak(): StreakData | undefined {
   try {
     const raw = localStorage.getItem(STREAK_KEY);
-    if (!raw) return { lastStudyDate: null, currentStreak: 0 };
-    return JSON.parse(raw) as StreakData;
+    if (raw === null) return { lastStudyDate: null, currentStreak: 0 };
+    const streak = JSON.parse(raw);
+    if (!streak || !isCount(streak.currentStreak)) return undefined;
+    const date = streak.lastStudyDate;
+    if (date !== null && (
+      typeof date !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(date) ||
+      !Number.isFinite(Date.parse(date)) || new Date(date).toISOString().slice(0, 10) !== date
+    )) return undefined;
+    return { lastStudyDate: date, currentStreak: streak.currentStreak };
   } catch {
-    return { lastStudyDate: null, currentStreak: 0 };
+    return undefined;
   }
 }
 
@@ -64,37 +79,19 @@ function saveStreak(data: StreakData): boolean {
   }
 }
 
-// In-memory cache loaded from localStorage
-let reviewsCorrect = 0;
-let reviewsTotal = 0;
-let conversationCount: number | undefined = 0;
-let lastStudyDate: string | null = null;
-let currentStreak = 0;
-
-function loadFromStorage(): void {
-  conversationCount = loadConversationCount();
-  const reviewStats = loadReviewStats();
-  reviewsCorrect = reviewStats.correct;
-  reviewsTotal = reviewStats.total;
-  const streak = loadStreak();
-  lastStudyDate = streak.lastStudyDate;
-  currentStreak = streak.currentStreak;
-}
-
-// Initialize from localStorage
-loadFromStorage();
+// Conversation history has its own legacy migration; review metrics and
+// streaks read the durable store each time rather than overwriting another tab.
+let conversationCount = loadConversationCount();
 
 export function resetStats(): void {
-  loadFromStorage();
+  conversationCount = loadConversationCount();
 }
 
 export function recordReview(correct: boolean): void {
-  const next = { correct: reviewsCorrect + (correct ? 1 : 0), total: reviewsTotal + 1 };
-  // Progress metrics are best effort; the reviewed card is already saved.
-  // Only expose counts that were actually persisted.
-  if (saveReviewStats(next)) {
-    reviewsCorrect = next.correct;
-    reviewsTotal = next.total;
+  const stats = loadReviewStats();
+  if (stats && stats.total < Number.MAX_SAFE_INTEGER) {
+    // Progress metrics are best effort; the reviewed card is already saved.
+    saveReviewStats({ correct: stats.correct + (correct ? 1 : 0), total: stats.total + 1 });
   }
   updateStreak();
 }
@@ -110,20 +107,19 @@ export function recordConversation(): void {
 }
 
 function updateStreak(): void {
+  const streak = loadStreak();
+  if (!streak) return;
+  const { lastStudyDate, currentStreak } = streak;
   const today = new Date().toISOString().split("T")[0];
   if (lastStudyDate !== today) {
     const yesterday = new Date();
-    yesterday.setDate(yesterday.getDate() - 1);
+    yesterday.setUTCDate(yesterday.getUTCDate() - 1);
     const yesterdayStr = yesterday.toISOString().split("T")[0];
 
-    const next = {
+    saveStreak({
       lastStudyDate: today,
-      currentStreak: lastStudyDate === yesterdayStr || lastStudyDate === null ? currentStreak + 1 : 1,
-    };
-    if (saveStreak(next)) {
-      lastStudyDate = next.lastStudyDate;
-      currentStreak = next.currentStreak;
-    }
+      currentStreak: lastStudyDate === yesterdayStr || lastStudyDate === null ? Math.min(Number.MAX_SAFE_INTEGER, currentStreak + 1) : 1,
+    });
   }
 }
 
@@ -134,9 +130,10 @@ export function getDashboardStats(languageCode?: string): DashboardStats {
   // Use the same active deck and due-time rule as the Review page.
   const dueToday = getDueVocabCards(words).length;
 
+  const reviewStats = loadReviewStats();
   const retention =
-    reviewsTotal > 0
-      ? Math.round((reviewsCorrect / reviewsTotal) * 10000) / 100
+    reviewStats && reviewStats.total > 0
+      ? Math.round((reviewStats.correct / reviewStats.total) * 10000) / 100
       : null;
 
   return {
@@ -144,6 +141,6 @@ export function getDashboardStats(languageCode?: string): DashboardStats {
     dueToday,
     retention,
     conversations: conversationCount ?? 0,
-    streakDays: currentStreak,
+    streakDays: loadStreak()?.currentStreak ?? 0,
   };
 }
