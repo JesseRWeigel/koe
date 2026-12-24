@@ -75,6 +75,23 @@ export function resetStore(): void {
   nextId = 1;
 }
 
+export function subscribeToVocabularyChanges(onChange: () => void): () => void {
+  const refresh = () => {
+    resetStore();
+    onChange();
+  };
+  const handleStorage = (event: StorageEvent) => {
+    if (event.storageArea === window.localStorage &&
+        (event.key === STORAGE_KEY || event.key === null)) {
+      refresh();
+    }
+  };
+  window.addEventListener("storage", handleStorage);
+  // Another tab may have written while the vocabulary screen was unmounted.
+  refresh();
+  return () => window.removeEventListener("storage", handleStorage);
+}
+
 export function addVocabularyItems(
   items: readonly NewVocabularyItem[],
   seedOnlyIfEmpty?: LanguageCode
@@ -275,3 +292,4 @@ export function searchWords(
     );
   });
 }
+
