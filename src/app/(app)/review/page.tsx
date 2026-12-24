@@ -21,8 +21,9 @@ import {
 } from "@/lib/srs/review-session";
 import {
   getDueVocabCards,
-  getSrsCardState,
-  updateSrsCardState,
+  loadSrsState,
+  saveReviewRating,
+  type SrsStateMap,
 } from "@/lib/srs/srs-storage";
 import {
   getWords,
@@ -31,16 +32,18 @@ import {
 } from "@/lib/vocabulary/store";
 import { useLanguage } from "@/lib/context/language-context";
 import { Rating, type Grade } from "ts-fsrs";
+import { createNewCard } from "@/lib/srs/engine";
 import { recordReview } from "@/lib/dashboard";
 
-function vocabToCard(item: VocabularyItem): VocabCard {
+function vocabToCard(item: VocabularyItem, stored: SrsStateMap): VocabCard {
   return {
     id: item.id,
     word: item.word,
     reading: item.reading ?? "",
     meaning: item.meaning,
     exampleSentence: item.contextSentences[0] ?? "",
-    srsCard: getSrsCardState(item.id),
+    srsCard: stored[item.id] ?? createNewCard(),
+    persistedSrsCard: stored[item.id],
   };
 }
 
@@ -48,7 +51,7 @@ type PageState =
   | { kind: "loading" }
   | { kind: "empty" }
   | { kind: "caught-up"; totalCount: number }
-  | { kind: "reviewing"; session: ReviewSession; revealed: boolean; saveFailed?: boolean };
+  | { kind: "reviewing"; session: ReviewSession; revealed: boolean; saveFailed?: boolean; scheduleChanged?: boolean };
 
 export default function ReviewPage() {
   const router = useRouter();
@@ -56,7 +59,7 @@ export default function ReviewPage() {
   const [state, setState] = useState<PageState>({ kind: "loading" });
   const ratedSessions = useRef(new WeakSet<ReviewSession>());
 
-  useEffect(() => {
+  const refreshReview = useCallback(() => {
     resetStore();
     const allWords = getWords(language);
 
@@ -65,20 +68,23 @@ export default function ReviewPage() {
       return;
     }
 
-    const dueItems = getDueVocabCards(allWords);
+    const stored = loadSrsState();
+    const dueItems = getDueVocabCards(allWords, stored);
 
     if (dueItems.length === 0) {
       setState({ kind: "caught-up", totalCount: allWords.length });
       return;
     }
 
-    const cards = dueItems.map(vocabToCard);
+    const cards = dueItems.map(item => vocabToCard(item, stored));
     setState({
       kind: "reviewing",
       session: createSession(cards),
       revealed: false,
     });
   }, [language]);
+
+  useEffect(() => { refreshReview(); }, [refreshReview]);
 
   const handleReveal = useCallback(() => {
     setState((prev) => {
@@ -88,7 +94,7 @@ export default function ReviewPage() {
   }, []);
 
   const handleRate = useCallback((rating: Grade) => {
-    if (state.kind !== "reviewing" || !state.revealed ||
+    if (state.kind !== "reviewing" || !state.revealed || state.scheduleChanged ||
         ratedSessions.current.has(state.session)) return;
 
     const currentCard = getCurrentCard(state.session);
@@ -97,8 +103,9 @@ export default function ReviewPage() {
     // A rating belongs to the revealed card, even if more inputs arrive
     // before React commits the next card. Persist outside React's updater.
     const result = submitRating(state.session, rating);
-    if (!updateSrsCardState(currentCard.id, result.updatedCard)) {
-      setState({ ...state, saveFailed: true });
+    const saved = saveReviewRating(currentCard.id, currentCard.persistedSrsCard, result.updatedCard);
+    if (saved !== "saved") {
+      setState({ ...state, saveFailed: saved === "unavailable", scheduleChanged: saved === "changed" });
       return;
     }
     ratedSessions.current.add(state.session);
@@ -172,10 +179,18 @@ export default function ReviewPage() {
                     Could not save your rating. Try again by choosing a rating.
                   </p>
                 )}
+                {state.scheduleChanged && (
+                  <div className="flex flex-col items-center gap-2">
+                    <p role="alert" className="text-sm text-destructive">
+                      This card changed in another tab. Refresh review to use the latest schedule.
+                    </p>
+                    <Button onClick={refreshReview}>Refresh review</Button>
+                  </div>
+                )}
                 <RatingBar
                   card={getCurrentCard(state.session)!.srsCard}
                   onRate={handleRate}
-                  visible={state.revealed}
+                  visible={state.revealed && !state.scheduleChanged}
                 />
               </>
             ) : null}

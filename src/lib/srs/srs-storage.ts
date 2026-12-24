@@ -71,11 +71,25 @@ export function updateSrsCardState(vocabId: string, card: Card): boolean {
 }
 
 /**
+ * Compare the stored schedule to the one shown in the review session before
+ * writing. This protects sequential saves from another tab, not atomic CAS.
+ */
+export function saveReviewRating(
+  vocabId: string,
+  expected: Card | undefined,
+  card: Card
+): "saved" | "changed" | "unavailable" {
+  const state = readSrsState();
+  if (!state) return "unavailable";
+  if (JSON.stringify(state[vocabId]) !== JSON.stringify(expected)) return "changed";
+  return saveSrsState({ ...state, [vocabId]: card }) ? "saved" : "unavailable";
+}
+
+/**
  * Get vocabulary items that are due for review.
  * Items with no SRS state are considered new and always due.
  */
-export function getDueVocabCards(items: VocabularyItem[]): VocabularyItem[] {
-  const state = loadSrsState();
+export function getDueVocabCards(items: VocabularyItem[], state = loadSrsState()): VocabularyItem[] {
   const now = new Date();
 
   return items.filter((item) => {
